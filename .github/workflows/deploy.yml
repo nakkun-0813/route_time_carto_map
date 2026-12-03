@@ -12,13 +12,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Upload to Sakura Server via SCP
-        uses: appleboy/scp-action@v0.1.7
+      - name: Upload to Sakura Server via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          host: ${{ secrets.SAKURA_HOST }}
+          server: ${{ secrets.SAKURA_HOST }}
           username: ${{ secrets.SAKURA_USER }}
           password: ${{ secrets.SAKURA_PASSWORD }}
-          port: 22
-          source: "chaos_map_general.html,general_base_data.js"
-          target: ${{ secrets.SAKURA_REMOTE_DIR }}
-          strip_components: 0
+          protocol: ftps
+          local-dir: ./
+          server-dir: ./www/natsukiyoneda/chaos-map/
+          dangerous-clean-slate: false
+          exclude: |
+            **/*
+            !chaos_map_general.html
+            !general_base_data.js
