@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>時間距離カオスマップ（全国汎用版・任意起点対応）</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="./general_base_data.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+      background: #070b14;
+      color: #e2e8f0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #sidebar {
+      width: 330px;
+      min-width: 330px;
+      background: #0f172a;
+      border-right: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      overflow-y: auto;
+      z-index: 1000;
+    }
+    #map { flex: 1; background: #070b14; }
+    h1 { font-size: 16px; color: #38bdf8; line-height: 1.3; }
+    .sub { font-size: 11px; color: #94a3b8; }
+    .origin-badge {
+      background: linear-gradient(90deg, #991b1b, #7f1d1d);
+      border: 1px solid #ef4444;
+      border-radius: 6px;
+      padding: 8px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .origin-badge span.ms { font-size: 11px; color: #fca5a5; font-weight: normal; }
+    .sec-title { font-size: 11px; color: #94a3b8; margin-bottom: 4px; font-weight: bold; }
+    .row { display: flex; gap: 6px; }
+    input[type="text"] {
+      flex: 1;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12px;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: #38bdf8; }
+    button {
+      background: #1e293b;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 5px 9px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    button:hover { background: #334155; }
+    button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: bold; }
+    button.primary:hover { background: #0369a1; }
+    button.active { background: #dc2626; border-color: #f87171; color: #fff; font-weight: bold; }
+    .presets { display: flex; flex-wrap: wrap; gap: 4px; }
+    .mode-btns { display: flex; gap: 6px; }
+    .mode-btns button { flex: 1; padding: 7px 6px; }
+    input[type="range"] { width: 100%; accent-color: #38bdf8; }
+    .checks { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    #resultList {
+      flex: 1;
+      min-height: 140px;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #0b1120;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      padding: 4px;
+    }
+    .res-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 6px;
+      border-bottom: 1px solid #1e293b;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .res-item:hover { background: #1e293b; }
+    .res-name { font-weight: bold; color: #f1f5f9; }
+    .res-via { font-size: 10px; color: #94a3b8; }
+    .res-right { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .res-time { font-weight: bold; color: #f97316; font-size: 12px; }
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      font-size: 11px;
+      padding-top: 4px;
+      border-top: 1px solid #1e293b;
+    }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    .stats { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+    .leaflet-popup-content-wrapper {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+    }
+    .leaflet-popup-tip { background: #0f172a; }
+    .ring-pill {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid #38bdf8;
+      color: #bae6fd;
+      padding: 1px 7px;
+      border-radius: 10px;
+      font-size: 10px;
+      font-weight: bold;
+      white-space: nowrap;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+      transform: translate(-50%, -50%);
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <div id="sidebar">
+    <div>
+      <h1>時間距離カオスマップ</h1>
+      <div class="sub">全国任意起点対応（公共交通機関・地形変形版）</div>
+    </div>
+
+    <div class="origin-badge">
+      <span id="originLabel">起点: 読み込み中...</span>
+      <span id="calcMs" class="ms">0ms</span>
+    </div>
+
+    <div>
+      <div class="sec-title">起点を自由入力（駅名・市町村・緯度経度）</div>
+      <div class="row">
+        <input type="text" id="originInput" placeholder="例: 東京駅, 池田市, 35.68,139.76" />
+        <button class="primary" id="originSearchBtn">検索</button>
+      </div>
+    </div>
+
+    <div class="presets" id="presetBtns"></div>
+
+    <div>
+      <div class="sec-title">地図変形モード</div>
+      <div class="mode-btns">
+        <button id="btnWarp100" class="primary">時間距離地形 (100%)</button>
+        <button id="btnWarp0">通常の日本地図 (0%)</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">地図ワープ度合い: <span id="warpVal">100%</span></div>
+      <input type="range" id="warpSlider" min="0" max="100" value="100" />
+    </div>
+
+    <div class="checks">
+      <label><input type="checkbox" id="chkGhost" checked /> 元の日本列島の輪郭（ゴースト線）</label>
+      <label><input type="checkbox" id="chkRings" checked /> 同心円リング（時間ラベル付き）</label>
+      <label><input type="checkbox" id="chkMunis" checked /> 全1,741市町村ポイント</label>
+      <label><input type="checkbox" id="chkAirports" /> 空港マーカー（✈）</label>
+      <label><input type="checkbox" id="chkTile" /> 背景ダーク地図タイル（通常地図用）</label>
+    </div>
+
+    <div>
+      <div class="sec-title">到達時間フィルタ: <span id="filterVal">すべて表示</span></div>
+      <input type="range" id="filterSlider" min="30" max="720" step="10" value="720" />
+    </div>
+
+    <div>
+      <div class="sec-title">到着地の逆引き検索（市町村・駅・空港）</div>
+      <input type="text" id="destSearch" placeholder="例: 札幌, 藤沢, 館林, 羽田" style="width:100%;" />
+    </div>
+
+    <div id="resultList"></div>
+
+    <div class="legend">
+      <div><span class="dot" style="background:#c084fc;"></span>新幹線</div>
+      <div><span class="dot" style="background:#22c55e;"></span>在来線・私鉄</div>
+      <div><span class="dot" style="background:#38bdf8;"></span>空路（飛行機）</div>
+      <div><span class="dot" style="background:#f97316;"></span>路線バス・フェリー</div>
+    </div>
+    <div class="stats" id="statsBox"></div>
+  </div>
+
+  <div id="map"></div>
+
+<script>
+(function() {
+  const BASE = window.GENERAL_BASE_DATA;
+  if (!BASE) {
+    alert("general_base_data.js が読み込めませんでした。build_general_base.py を実行してください。");
+    return;
+  }
+
+  const NODES = BASE.nodes;
+  const ADJ = BASE.adj;
+  const LINES = BASE.lines || [];
+  const MUNIS = BASE.munis;
+  const PRESETS = BASE.presets || [];
+  const PREFS = BASE.prefs || [];
+  const RAIL_COUNT = (BASE.meta && BASE.meta.rail_count) ? BASE.meta.rail_count : NODES.length;
+
+  const KM_PER_DEG_LAT = 111.32;
+  const KM_PER_MIN = 1.0;
+
+  const MODE_COLORS = {
+    0: "#22c55e",
+    1: "#c084fc",
+    2: "#22c55e",
+    3: "#38bdf8",
+    4: "#f97316",
+  };
+
+  let currentOrigin = PRESETS[0] || { name: "ハービスOSAKA", lat: 34.6997, lon: 135.4936 };
+  let warpRatio = 1.0;
+  let maxFilterMin = 720;
+  let nodeTimes = null;
+  let nodeModes = null;
+  let nodePrev = null;
+  let nodePrevLine = null;
+  let muniResults = [];
+  let warpedPrefPolys = [];
+
+  const map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([currentOrigin.lat, currentOrigin.lon], 6);
+  const darkTile = L.tileLayer(
+    "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+    { attribution: "Tiles &copy; Esri", maxZoom: 16 }
+  );
+
+  const ghostLayer = L.layerGroup().addTo(map);
+  const warpedCoastLayer = L.layerGroup().addTo(map);
+  const ringLayer = L.layerGroup().addTo(map);
+  const muniLayer = L.layerGroup().addTo(map);
+  const labelLayer = L.layerGroup().addTo(map);
+  const airportLayer = L.layerGroup();
+  let originMarker = null;
+  let routeLayer = null;
+
+  function haversineKm(lat1, lon1, lat2, lon2) {
+    const R = 6371.0;
+    const p1 = lat1 * Math.PI / 180;
+    const p2 = lat2 * Math.PI / 180;
+    const dp = (lat2 - lat1) * Math.PI / 180;
+    const dl = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return 2.0 * R * Math.asin(Math.min(1.0, Math.sqrt(a)));
+  }
+
+  function formatTime(mins) {
+    if (!isFinite(mins)) return "到達不可";
+    const m = Math.round(mins);
+    if (m < 60) return `${m}分`;
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    return r === 0 ? `${h}時間` : `${h}時間${r}分`;
+  }
+
+  function getMarkerRadius(zoom) {
+    if (zoom <= 6) return 3.2;
+    if (zoom === 7) return 4.5;
+    if (zoom === 8) return 6.5;
+    if (zoom === 9) return 9.0;
+    return 12.0;
+  }
+
+  function drawGhostJapan() {
+    ghostLayer.clearLayers();
+    for (const pref of PREFS) {
+      for (const ring of pref.polys) {
+        const latlngs = ring.map(pt => [pt[1], pt[0]]);
+        L.polygon(latlngs, {
+          color: "#1e293b",
+          weight: 1,
+          dashArray: "3, 4",
+          fill: false,
+          interactive: false
+        }).addTo(ghostLayer);
+      }
+    }
+  }
+
+  function drawAirports() {
+    airportLayer.clearLayers();
+    for (let i = RAIL_COUNT; i < NODES.length; i++) {
+      const nd = NODES[i];
+      if (nd[3] === 1 || nd[3] === 2) {
+        L.marker([nd[1], nd[2]], {
+          icon: L.divIcon({
+            className: "",
+            html: `<div style="font-size:13px;color:#38bdf8;text-shadow:0 0 3px #000;">✈</div>`,
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+          })
+        }).bindTooltip(nd[0]).addTo(airportLayer);
+      }
+    }
+  }
+
+  function runDijkstra(seeds) {
+    const n = NODES.length;
+    const dist = new Float64Array(n);
+    const modes = new Uint8Array(n);
+    const shinkMin = new Float64Array(n);
+    const usedAir = new Uint8Array(n);
+    const prevNode = new Int32Array(n);
+    const prevLine = new Int32Array(n);
+    const lastEdgeMode = new Uint8Array(n);
+
+    dist.fill(Infinity);
+    modes.fill(4);
+    prevNode.fill(-1);
+    prevLine.fill(-1);
+    lastEdgeMode.fill(4);
+
+    const heapNode = [];
+    const heapCost = [];
+
+    function push(u, c) {
+      let i = heapNode.length;
+      heapNode.push(u);
+      heapCost.push(c);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapCost[p] <= c) break;
+        heapNode[i] = heapNode[p];
+        heapCost[i] = heapCost[p];
+        i = p;
+      }
+      heapNode[i] = u;
+      heapCost[i] = c;
+    }
+
+    function pop() {
+      const u = heapNode[0];
+      const c = heapCost[0];
+      const lastU = heapNode.pop();
+      const lastC = heapCost.pop();
+      if (heapNode.length > 0) {
+        let i = 0;
+        const len = heapNode.length;
+        while (true) {
+          let l = (i << 1) + 1;
+          let r = l + 1;
+          let smallest = i;
+          if (l < len && heapCost[l] < lastC) smallest = l;
+          if (r < len && heapCost[r] < (smallest === i ? lastC : heapCost[l])) smallest = r;
+          if (smallest === i) break;
+          heapNode[i] = heapNode[smallest];
+          heapCost[i] = heapCost[smallest];
+          i = smallest;
+        }
+        heapNode[i] = lastU;
+        heapCost[i] = lastC;
+      }
+      return [u, c];
+    }
+
+    function calcMainMode(isAir, sMin, curMode, edgeMode) {
+      if (isAir) return 3;
+      if (sMin >= 15.0) return 1;
+      if (curMode === 0 || edgeMode === 0 || edgeMode === 1) return 0;
+      return 4;
+    }
+
+    for (const [u, c, m] of seeds) {
+      if (c < dist[u]) {
+        dist[u] = c;
+        modes[u] = m;
+        lastEdgeMode[u] = 4;
+        push(u, c);
+      }
+    }
+
+    while (heapNode.length > 0) {
+      const [u, d] = pop();
+      if (d > dist[u] + 1e-6) continue;
+      const uMode = modes[u];
+      const uShink = shinkMin[u];
+      const uAir = usedAir[u];
+      const uLastEm = lastEdgeMode[u];
+      const edges = ADJ[u];
+
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const v = e[0];
+        const cost = e[1];
+        const em = e[2];
+        const lid = e.length > 3 ? e[3] : -1;
+
+        let extraPenalty = 0.0;
+        if (uAir === 1 && em === 3) extraPenalty += 60.0;
+        if (em === 1 && uLastEm !== 1) extraPenalty += 10.0;
+        else if (em !== 1 && uLastEm === 1) extraPenalty += 4.0;
+
+        const nd = d + cost + extraPenalty;
+        if (nd < dist[v]) {
+          const nShink = uShink + (em === 1 ? cost : 0);
+          const nAir = (uAir === 1 || em === 3) ? 1 : 0;
+          dist[v] = nd;
+          shinkMin[v] = nShink;
+          usedAir[v] = nAir;
+          modes[v] = calcMainMode(nAir === 1, nShink, uMode, em);
+          prevNode[v] = u;
+          prevLine[v] = lid;
+          lastEdgeMode[v] = em;
+          push(v, nd);
+        }
+      }
+    }
+    return { dist, modes, usedAir, prevNode, prevLine };
+  }
+
+  function buildWarpedCoastCache(origLat, origLon) {
+    const gridStep = 0.4;
+    const grid = new Map();
+    for (const r of muniResults) {
+      if (!isFinite(r.time)) continue;
+      const gx = Math.floor(r.m.lon / gridStep);
+      const gy = Math.floor(r.m.lat / gridStep);
+      const key = `${gx},${gy}`;
+      if (!grid.has(key)) grid.set(key, []);
+      grid.get(key).push(r);
+    }
+
+    const cosLat0 = Math.cos(origLat * Math.PI / 180);
+    const kmPerDegLon = KM_PER_DEG_LAT * cosLat0;
+
+    function warpVertex(vLat, vLon) {
+      const gx = Math.floor(vLon / gridStep);
+      const gy = Math.floor(vLat / gridStep);
+      let cands = [];
+      for (let rad = 1; rad <= 3; rad++) {
+        cands = [];
+        for (let dx = -rad; dx <= rad; dx++) {
+          for (let dy = -rad; dy <= rad; dy++) {
+            const arr = grid.get(`${gx + dx},${gy + dy}`);
+            if (arr) {
+              for (let k = 0; k < arr.length; k++) cands.push(arr[k]);
+            }
+          }
+        }
+        if (cands.length >= 3) break;
+      }
+      if (cands.length === 0) return [vLat, vLon];
+
+      let wSum = 0, tSum = 0;
+      const top = [];
+      for (const r of cands) {
+        const d2 = (r.m.lat - vLat) ** 2 + (r.m.lon - vLon) ** 2;
+        top.push([d2, r.time]);
+      }
+      top.sort((a, b) => a[0] - b[0]);
+      const kCount = Math.min(3, top.length);
+      for (let i = 0; i < kCount; i++) {
+        const w = 1.0 / (Math.sqrt(top[i][0]) + 0.015);
+        wSum += w;
+        tSum += w * top[i][1];
+      }
+      const estTime = tSum / wSum;
+
+      const kx = (vLon - origLon) * kmPerDegLon;
+      const ky = (vLat - origLat) * KM_PER_DEG_LAT;
+      const geoDist = Math.hypot(kx, ky);
+      if (geoDist < 0.05) return [origLat, origLon];
+      const scale = (estTime * KM_PER_MIN) / geoDist;
+      return [
+        origLat + (ky * scale) / KM_PER_DEG_LAT,
+        origLon + (kx * scale) / kmPerDegLon
+      ];
+    }
+
+    warpedPrefPolys = [];
+    for (const pref of PREFS) {
+      for (const ring of pref.polys) {
+        const origPts = [];
+        const warpPts = [];
+        for (let i = 0; i < ring.length; i++) {
+          const lon = ring[i][0], lat = ring[i][1];
+          origPts.push([lat, lon]);
+          warpPts.push(warpVertex(lat, lon));
+        }
+        warpedPrefPolys.push({ origPts, warpPts });
+      }
+    }
+  }
+
+  function renderWarpedCoast() {
+    warpedCoastLayer.clearLayers();
+    for (const poly of warpedPrefPolys) {
+      const latlngs = [];
+      for (let i = 0; i < poly.origPts.length; i++) {
+        const o = poly.origPts[i];
+        const w = poly.warpPts[i];
+        latlngs.push([
+          o[0] + (w[0] - o[0]) * warpRatio,
+          o[1] + (w[1] - o[1]) * warpRatio
+        ]);
+      }
+      L.polygon(latlngs, {
+        color: "#38bdf8",
+        weight: 1.0,
+        opacity: 0.45,
+        fillColor: "#1e3a5f",
+        fillOpacity: 0.35,
+        interactive: false
+      }).addTo(warpedCoastLayer);
+    }
+  }
+
+  function setOrigin(name, lat, lon, panToOrigin = true) {
+    const t0 = performance.now();
+    currentOrigin = { name, lat, lon };
+    document.getElementById("originLabel").textContent = `起点: ${name}`;
+    document.getElementById("originInput").value = name;
+
+    document.querySelectorAll("#presetBtns button").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.name === name);
+    });
+
+    let originBlock = 0, minOrigD = Infinity;
+    for (const m of MUNIS) {
+      const d = haversineKm(lat, lon, m.lat, m.lon);
+      if (d < minOrigD) { minOrigD = d; originBlock = m.blk || 0; }
+    }
+
+    const seeds = [];
+    for (let i = 0; i < NODES.length; i++) {
+      const nd = NODES[i];
+      if (Math.abs(nd[1] - lat) > 0.35 || Math.abs(nd[2] - lon) > 0.35) continue;
+      const d = haversineKm(lat, lon, nd[1], nd[2]);
+      if (d <= 1.5) {
+        seeds.push([i, Math.max(1.0, d * 12.0), 4]);
+      } else if (d <= 25.0) {
+        seeds.push([i, 5.0 + (d * 1.3 / 25.0) * 60.0, 4]);
+      }
+    }
+    if (seeds.length === 0) {
+      let bestI = 0, bestD = Infinity;
+      for (let i = 0; i < NODES.length; i++) {
+        const d = haversineKm(lat, lon, NODES[i][1], NODES[i][2]);
+        if (d < bestD) { bestD = d; bestI = i; }
+      }
+      seeds.push([bestI, 5.0 + (bestD * 1.3 / 25.0) * 60.0, 4]);
+    }
+
+    const res = runDijkstra(seeds);
+    nodeTimes = res.dist;
+    nodeModes = res.modes;
+    nodePrev = res.prevNode;
+    nodePrevLine = res.prevLine;
+    const nodeUsedAir = res.usedAir;
+
+    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+
+    const cosLat0 = Math.cos(lat * Math.PI / 180);
+    const kmPerDegLon = KM_PER_DEG_LAT * cosLat0;
+
+    function computeWarpedLatLng(tLat, tLon, timeMin) {
+      const kx = (tLon - lon) * kmPerDegLon;
+      const ky = (tLat - lat) * KM_PER_DEG_LAT;
+      const geoDist = Math.hypot(kx, ky);
+      if (geoDist < 0.05) return [lat, lon];
+      const virtualDist = timeMin * KM_PER_MIN;
+      const scaleRatio = virtualDist / geoDist;
+      return [
+        lat + (ky * scaleRatio) / KM_PER_DEG_LAT,
+        lon + (kx * scaleRatio) / kmPerDegLon
+      ];
+    }
+
+    muniResults = [];
+    for (let i = 0; i < MUNIS.length; i++) {
+      const m = MUNIS[i];
+      const tRail = (m.st >= 0 && isFinite(nodeTimes[m.st])) ? (nodeTimes[m.st] + m.sta) : Infinity;
+
+      const distFromOrigin = haversineKm(lat, lon, m.lat, m.lon);
+      const sameBlockMainland = (m.isl === 0 && originBlock !== 0 && m.blk === originBlock);
+      const allowAir = (!sameBlockMainland || distFromOrigin >= 100.0);
+
+      const hasAp = (m.ap >= 0 && isFinite(nodeTimes[m.ap]));
+      const actuallyFlew = (hasAp && nodeUsedAir[m.ap] === 1);
+      const tAir = (allowAir && hasAp && (actuallyFlew || !isFinite(tRail)))
+        ? (nodeTimes[m.ap] + m.apa)
+        : Infinity;
+
+      let total = Infinity;
+      let mainMode = 4;
+      let viaName = "";
+      let targetNode = -1;
+
+      if (tAir < tRail) {
+        total = tAir;
+        mainMode = actuallyFlew ? 3 : 4;
+        viaName = `${NODES[m.ap][0]}（アクセス${m.apa}分）`;
+        targetNode = m.ap;
+      } else if (isFinite(tRail)) {
+        total = tRail;
+        mainMode = (nodeTimes[m.st] < 3.0) ? 4 : nodeModes[m.st];
+        const suffix = (NODES[m.st][3] === 3) ? "" : "駅";
+        viaName = `${NODES[m.st][0]}${suffix}（アクセス${m.sta}分）`;
+        targetNode = m.st;
+      }
+
+      const [wLat, wLon] = isFinite(total) ? computeWarpedLatLng(m.lat, m.lon, total) : [m.lat, m.lon];
+      muniResults.push({
+        m, time: total, mode: mainMode, via: viaName, targetNode,
+        wLat, wLon,
+        curLat: m.lat + (wLat - m.lat) * warpRatio,
+        curLon: m.lon + (wLon - m.lon) * warpRatio
+      });
+    }
+
+    buildWarpedCoastCache(lat, lon);
+
+    const elapsed = Math.round(performance.now() - t0);
+    document.getElementById("calcMs").textContent = `${elapsed}ms`;
+
+    drawOriginAndRings();
+    renderWarpedCoast();
+    renderMunis();
+    renderDestList();
+    if (panToOrigin) map.panTo([lat, lon]);
+  }
+
+  function drawOriginAndRings() {
+    if (originMarker) map.removeLayer(originMarker);
+    originMarker = L.marker([currentOrigin.lat, currentOrigin.lon], {
+      icon: L.divIcon({
+        className: "",
+        html: `<div style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:12px;font-size:11px;font-weight:bold;white-space:nowrap;border:1px solid #fca5a5;box-shadow:0 0 10px rgba(239,68,68,0.8);transform:translate(-50%,-130%);">★ 起点: ${currentOrigin.name}</div>`,
+        iconSize: [0, 0]
+      }),
+      zIndexOffset: 1000
+    }).addTo(map);
+
+    ringLayer.clearLayers();
+    const cosLat0 = Math.cos(currentOrigin.lat * Math.PI / 180);
+    const kmPerDegLon = KM_PER_DEG_LAT * cosLat0;
+    const rings = [60, 120, 180, 240, 300, 360, 420, 480];
+
+    for (const mins of rings) {
+      const km = mins * KM_PER_MIN;
+      L.circle([currentOrigin.lat, currentOrigin.lon], {
+        radius: km * 1000,
+        color: "#0ea5e9",
+        weight: mins % 120 === 0 ? 1.2 : 0.7,
+        opacity: mins % 120 === 0 ? 0.55 : 0.3,
+        fill: false,
+        interactive: false
+      }).addTo(ringLayer);
+
+      const labelHtml = `<span class="ring-pill">${mins}分 (${mins / 60}h)</span>`;
+      const dLat = km / KM_PER_DEG_LAT;
+      const dLon = km / kmPerDegLon;
+
+      L.marker([currentOrigin.lat + dLat, currentOrigin.lon], {
+        icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
+        interactive: false
+      }).addTo(ringLayer);
+
+      if (mins % 120 === 0) {
+        L.marker([currentOrigin.lat - dLat, currentOrigin.lon], {
+          icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
+          interactive: false
+        }).addTo(ringLayer);
+        L.marker([currentOrigin.lat, currentOrigin.lon + dLon], {
+          icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
+          interactive: false
+        }).addTo(ringLayer);
+        L.marker([currentOrigin.lat, currentOrigin.lon - dLon], {
+          icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
+          interactive: false
+        }).addTo(ringLayer);
+      }
+    }
+  }
+
+  function showRouteForMuni(item) {
+    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+    const targetIdx = item.targetNode;
+    if (targetIdx == null || targetIdx < 0 || !nodePrev) return "";
+
+    const pathNodes = [];
+    const pathLines = [];
+    let cur = targetIdx;
+    let guard = 0;
+    while (cur >= 0 && guard < 1000) {
+      pathNodes.push(cur);
+      const p = nodePrev[cur];
+      if (p >= 0) {
+        const lid = nodePrevLine[cur];
+        pathLines.push(lid >= 0 && LINES[lid] ? LINES[lid] : "移動");
+      }
+      cur = p;
+      guard++;
+    }
+    pathNodes.reverse();
+    pathLines.reverse();
+
+    const segments = [];
+    for (let i = 0; i < pathLines.length; i++) {
+      const lname = pathLines[i];
+      if (lname === "乗換" || lname === "徒歩乗換") continue;
+      const fromNode = pathNodes[i];
+      const toNode = pathNodes[i + 1];
+      const segTime = Math.max(1, Math.round(nodeTimes[toNode] - nodeTimes[fromNode]));
+      if (segments.length > 0 && segments[segments.length - 1].line === lname) {
+        segments[segments.length - 1].to = NODES[toNode][0];
+        segments[segments.length - 1].min += segTime;
+      } else {
+        segments.push({ from: NODES[fromNode][0], to: NODES[toNode][0], line: lname, min: segTime });
+      }
+    }
+
+    // 黄色いルート線はワープ0%（通常地図）のときのみ描画
+    if (warpRatio <= 0.001) {
+      const latlngs = pathNodes.map(idx => [NODES[idx][1], NODES[idx][2]]);
+      latlngs.push([item.m.lat, item.m.lon]);
+      routeLayer = L.polyline(latlngs, {
+        color: "#fde047",
+        weight: 3.5,
+        opacity: 0.95,
+        dashArray: "6, 4"
+      }).addTo(map);
+    }
+
+    if (segments.length === 0) return "";
+    const htmlRows = segments.map(s =>
+      `<div style="margin-top:3px;"><b>${s.from}</b> → <span style="color:#fde047;">${s.line}</span>（約${s.min}分）→ <b>${s.to}</b></div>`
+    ).join("");
+    return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #475569;font-size:11px;line-height:1.4;">${htmlRows}</div>`;
+  }
+
+  function renderMunis() {
+    muniLayer.clearLayers();
+    let shown = 0;
+    let within2h = 0;
+    const radius = getMarkerRadius(map.getZoom());
+
+    for (const item of muniResults) {
+      if (!isFinite(item.time)) continue;
+      if (item.time <= 120) within2h++;
+      if (maxFilterMin < 720 && item.time > maxFilterMin) continue;
+
+      item.curLat = item.m.lat + (item.wLat - item.m.lat) * warpRatio;
+      item.curLon = item.m.lon + (item.wLon - item.m.lon) * warpRatio;
+      shown++;
+
+      const color = MODE_COLORS[item.mode] || "#f97316";
+      const marker = L.circleMarker([item.curLat, item.curLon], {
+        radius: radius,
+        color: "#070b14",
+        weight: 1.0,
+        fillColor: color,
+        fillOpacity: 0.92
+      }).addTo(muniLayer);
+
+      marker.bindTooltip(`${item.m.c} (${formatTime(item.time)})`, { direction: "top" });
+      marker.on("click", () => {
+        const routeHtml = showRouteForMuni(item);
+        marker.bindPopup(
+          `<div style="font-size:13px;"><b>${item.m.p} ${item.m.c}</b><br>` +
+          `所要時間: <b>${formatTime(item.time)}</b><br>` +
+          `経由: ${item.via}${routeHtml}</div>`,
+          { maxWidth: 340 }
+        ).openPopup();
+      });
+    }
+
+    const pct = ((within2h / MUNIS.length) * 100).toFixed(1);
+    document.getElementById("statsBox").innerHTML =
+      `表示中: <b>${shown} / ${MUNIS.length}</b> 市町村<br>` +
+      `2時間以内到達: <b>${within2h}</b> 市町村 (${pct}%)`;
+
+    renderLabels();
+  }
+
+  // ズームアップ時（Zoom 9以上）に画面中心から近い最大30件の市町村ラベルを表示
+  function renderLabels() {
+    labelLayer.clearLayers();
+    if (!document.getElementById("chkMunis").checked) return;
+    if (map.getZoom() < 9) return;
+
+    const bounds = map.getBounds();
+    const center = map.getCenter();
+    const offsetPx = Math.round(getMarkerRadius(map.getZoom())) + 5;
+
+    const visible = [];
+    for (const item of muniResults) {
+      if (!isFinite(item.time)) continue;
+      if (maxFilterMin < 720 && item.time > maxFilterMin) continue;
+      if (!bounds.contains([item.curLat, item.curLon])) continue;
+      const d2 = (item.curLat - center.lat) ** 2 + (item.curLon - center.lon) ** 2;
+      visible.push({ item, d2 });
+    }
+
+    visible.sort((a, b) => a.d2 - b.d2);
+    const top30 = visible.slice(0, 30);
+
+    for (const { item } of top30) {
+      L.marker([item.curLat, item.curLon], {
+        icon: L.divIcon({
+          className: "",
+          html: `<div style="color:#f8fafc;font-size:11px;font-weight:bold;white-space:nowrap;text-shadow:0 0 4px #000, 0 0 2px #000;transform:translate(${offsetPx}px,-50%);pointer-events:none;">${item.m.c} (${formatTime(item.time)})</div>`,
+          iconSize: [0, 0]
+        }),
+        interactive: false
+      }).addTo(labelLayer);
+    }
+  }
+
+  function renderDestList() {
+    const q = document.getElementById("destSearch").value.trim().toLowerCase();
+    const listEl = document.getElementById("resultList");
+    const filtered = muniResults
+      .filter(r => isFinite(r.time) && (!q || r.m.c.toLowerCase().includes(q) || r.m.p.toLowerCase().includes(q) || r.via.toLowerCase().includes(q)))
+      .sort((a, b) => a.time - b.time)
+      .slice(0, 60);
+
+    listEl.innerHTML = "";
+    for (const item of filtered) {
+      const div = document.createElement("div");
+      div.className = "res-item";
+      div.innerHTML = `
+        <div>
+          <div class="res-name">${item.m.p} ${item.m.c}</div>
+          <div class="res-via">${item.via}</div>
+        </div>
+        <div class="res-right">
+          <span class="res-time">${formatTime(item.time)}</span>
+          <button class="set-orig-btn">起点</button>
+        </div>
+      `;
+      div.addEventListener("click", (e) => {
+        if (e.target.classList.contains("set-orig-btn")) {
+          setOrigin(item.m.c, item.m.lat, item.m.lon, true);
+        } else {
+          map.setView([item.curLat, item.curLon], Math.max(map.getZoom(), 9));
+          showRouteForMuni(item);
+        }
+      });
+      listEl.appendChild(div);
+    }
+  }
+
+  function searchOrigin() {
+    const q = document.getElementById("originInput").value.trim();
+    if (!q) return;
+    const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*[,、\s]\s*(-?\d+(?:\.\d+)?)$/);
+    if (coordMatch) {
+      setOrigin(`${coordMatch[1]}, ${coordMatch[2]}`, parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), true);
+      return;
+    }
+    const cleanQ = q.replace(/駅$/, "");
+    const foundNode = NODES.find(n => n[0] === q || n[0] === cleanQ) || NODES.find(n => n[0].includes(cleanQ));
+    if (foundNode) {
+      setOrigin(foundNode[0], foundNode[1], foundNode[2], true);
+      return;
+    }
+    const foundMuni = MUNIS.find(m => m.c === q || (m.p + m.c) === q) || MUNIS.find(m => m.c.includes(q));
+    if (foundMuni) {
+      setOrigin(foundMuni.c, foundMuni.lat, foundMuni.lon, true);
+      return;
+    }
+    alert(`「${q}」が見つかりませんでした。駅名・市町村名・緯度,経度で入力してください。`);
+  }
+
+  const presetBox = document.getElementById("presetBtns");
+  for (const p of PRESETS) {
+    const btn = document.createElement("button");
+    btn.textContent = p.name;
+    btn.dataset.name = p.name;
+    btn.addEventListener("click", () => setOrigin(p.name, p.lat, p.lon, true));
+    presetBox.appendChild(btn);
+  }
+
+  document.getElementById("originSearchBtn").addEventListener("click", searchOrigin);
+  document.getElementById("originInput").addEventListener("keydown", e => { if (e.key === "Enter") searchOrigin(); });
+
+  function updateWarp(val) {
+    warpRatio = val / 100.0;
+    if (warpRatio > 0.001 && routeLayer) {
+      map.removeLayer(routeLayer);
+      routeLayer = null;
+    }
+    document.getElementById("warpSlider").value = val;
+    document.getElementById("warpVal").textContent = `${val}%`;
+    document.getElementById("btnWarp100").classList.toggle("primary", val === 100);
+    document.getElementById("btnWarp0").classList.toggle("primary", val === 0);
+    renderWarpedCoast();
+    renderMunis();
+  }
+  document.getElementById("warpSlider").addEventListener("input", e => updateWarp(parseInt(e.target.value, 10)));
+  document.getElementById("btnWarp100").addEventListener("click", () => updateWarp(100));
+  document.getElementById("btnWarp0").addEventListener("click", () => updateWarp(0));
+
+  document.getElementById("filterSlider").addEventListener("input", e => {
+    maxFilterMin = parseInt(e.target.value, 10);
+    document.getElementById("filterVal").textContent = maxFilterMin >= 720 ? "すべて表示" : `${formatTime(maxFilterMin)}以内`;
+    renderMunis();
+  });
+
+  document.getElementById("destSearch").addEventListener("input", renderDestList);
+
+  document.getElementById("chkGhost").addEventListener("change", e => {
+    if (e.target.checked) ghostLayer.addTo(map); else map.removeLayer(ghostLayer);
+  });
+  document.getElementById("chkRings").addEventListener("change", e => {
+    if (e.target.checked) ringLayer.addTo(map); else map.removeLayer(ringLayer);
+  });
+  document.getElementById("chkMunis").addEventListener("change", e => {
+    if (e.target.checked) muniLayer.addTo(map); else map.removeLayer(muniLayer);
+    renderLabels();
+  });
+  document.getElementById("chkAirports").addEventListener("change", e => {
+    if (e.target.checked) airportLayer.addTo(map); else map.removeLayer(airportLayer);
+  });
+  document.getElementById("chkTile").addEventListener("change", e => {
+    if (e.target.checked) darkTile.addTo(map); else map.removeLayer(darkTile);
+  });
+
+  map.on("zoomend moveend", renderLabels);
+  map.on("zoomend", () => {
+    const r = getMarkerRadius(map.getZoom());
+    muniLayer.eachLayer(layer => { if (layer.setRadius) layer.setRadius(r); });
+  });
+
+  drawGhostJapan();
+  drawAirports();
+  setOrigin(currentOrigin.name, currentOrigin.lat, currentOrigin.lon, true);
+})();
+</script>
+</body>
+</html>

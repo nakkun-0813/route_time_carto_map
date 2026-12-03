@@ -1,0 +1,9 @@
+.venv/
+.vscode/
+__pycache__/
+*.pyc
+general_base_data.json
+japan_pref_base.*
+network_base.*
+source/station*.csv
+source/
