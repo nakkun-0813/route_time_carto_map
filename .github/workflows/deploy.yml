@@ -19,6 +19,7 @@ jobs:
           username: ${{ secrets.SAKURA_USER }}
           password: ${{ secrets.SAKURA_PASSWORD }}
           protocol: ftps
+          security: loose
           local-dir: ./
           server-dir: ./www/natsukiyoneda/chaos-map/
           dangerous-clean-slate: false
