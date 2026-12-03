@@ -45,8 +45,8 @@
     }
     .origin-badge span.ms { font-size: 11px; color: #fca5a5; font-weight: normal; }
     .sec-title { font-size: 11px; color: #94a3b8; margin-bottom: 4px; font-weight: bold; }
-    .row { display: flex; gap: 6px; }
-    input[type="text"] {
+    .row { display: flex; gap: 6px; align-items: center; }
+    input[type="text"], input[type="number"] {
       flex: 1;
       background: #1e293b;
       border: 1px solid #334155;
@@ -56,7 +56,13 @@
       font-size: 12px;
       outline: none;
     }
-    input[type="text"]:focus { border-color: #38bdf8; }
+    input[type="text"]:focus, input[type="number"]:focus { border-color: #38bdf8; }
+    input[type="number"] {
+      flex: 0 0 72px;
+      width: 72px;
+      padding: 4px 6px;
+      text-align: right;
+    }
     button {
       background: #1e293b;
       color: #e2e8f0;
@@ -76,6 +82,38 @@
     input[type="range"] { width: 100%; accent-color: #38bdf8; }
     .checks { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
     .checks label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    #originCandidates {
+      display: none;
+      margin-top: 6px;
+      max-height: 170px;
+      overflow-y: auto;
+      background: #0b1120;
+      border: 1px solid #38bdf8;
+      border-radius: 6px;
+    }
+    .cand-header {
+      font-size: 10px;
+      color: #38bdf8;
+      padding: 4px 8px;
+      border-bottom: 1px solid #1e293b;
+      background: #0f172a;
+    }
+    .cand-btn {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #1e293b;
+      border-radius: 0;
+      padding: 6px 8px;
+      font-size: 12px;
+      color: #f1f5f9;
+    }
+    .cand-btn:hover { background: #1e293b; }
+    .cand-sub { font-size: 10px; color: #94a3b8; margin-left: 6px; }
     #resultList {
       flex: 1;
       min-height: 140px;
@@ -146,9 +184,10 @@
     <div>
       <div class="sec-title">起点を自由入力（駅名・市町村・緯度経度）</div>
       <div class="row">
-        <input type="text" id="originInput" placeholder="例: 東京駅, 池田市, 35.68,139.76" />
+        <input type="text" id="originInput" placeholder="例: 池田駅, 大阪 池田, 35.68,139.76" />
         <button class="primary" id="originSearchBtn">検索</button>
       </div>
+      <div id="originCandidates"></div>
     </div>
 
     <div class="presets" id="presetBtns"></div>
@@ -176,7 +215,11 @@
 
     <div>
       <div class="sec-title">到達時間フィルタ: <span id="filterVal">すべて表示</span></div>
-      <input type="range" id="filterSlider" min="30" max="720" step="10" value="720" />
+      <div class="row">
+        <input type="range" id="filterSlider" min="30" max="720" step="10" value="720" style="flex:1;" />
+        <input type="number" id="filterNumber" min="1" max="3000" step="10" placeholder="分" />
+        <span style="font-size:11px; color:#94a3b8; white-space:nowrap;">分以内</span>
+      </div>
     </div>
 
     <div>
@@ -224,9 +267,9 @@
     4: "#f97316",
   };
 
-　let currentOrigin = PRESETS[0] || { name: "東京駅", lat: 35.6812, lon: 139.7671 };
+  let currentOrigin = PRESETS[0] || { name: "東京駅", lat: 35.6812, lon: 139.7671 };
   let warpRatio = 1.0;
-  let maxFilterMin = 720;
+  let maxFilterMin = Infinity; // Infinity = すべて表示
   let nodeTimes = null;
   let nodeModes = null;
   let nodePrev = null;
@@ -234,7 +277,12 @@
   let muniResults = [];
   let warpedPrefPolys = [];
 
-  const map = L.map("map", { zoomControl: true, preferCanvas: true }).setView([currentOrigin.lat, currentOrigin.lon], 6);
+  const map = L.map("map", {
+    zoomControl: true,
+    preferCanvas: true,
+    maxBoundsViscosity: 0.75
+  }).setView([currentOrigin.lat, currentOrigin.lon], 6);
+
   const darkTile = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
     { attribution: "Tiles &copy; Esri", maxZoom: 16 }
@@ -274,6 +322,42 @@
     if (zoom === 8) return 6.5;
     if (zoom === 9) return 9.0;
     return 12.0;
+  }
+
+  function getNearestMuni(lat, lon) {
+    let best = null;
+    let bestD = Infinity;
+    for (let i = 0; i < MUNIS.length; i++) {
+      const m = MUNIS[i];
+      const d = (m.lat - lat) ** 2 + (m.lon - lon) ** 2;
+      if (d < bestD) {
+        bestD = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  // 最遠点が見える倍率＋1段階の余白までにズームアウトを制限
+  function updateZoomLimit() {
+    const pts = [[currentOrigin.lat, currentOrigin.lon]];
+    for (let i = 0; i < muniResults.length; i++) {
+      const r = muniResults[i];
+      if (!isFinite(r.time)) continue;
+      pts.push([r.curLat, r.curLon]);
+    }
+    if (pts.length < 2) return;
+
+    const bounds = L.latLngBounds(pts);
+    const fitZoom = map.getBoundsZoom(bounds, false);
+    const minAllowed = Math.max(2, Math.floor(fitZoom) - 1);
+
+    map.setMinZoom(minAllowed);
+    map.setMaxBounds(bounds.pad(0.45));
+
+    if (map.getZoom() < minAllowed) {
+      map.setZoom(minAllowed);
+    }
   }
 
   function drawGhostJapan() {
@@ -525,6 +609,7 @@
     currentOrigin = { name, lat, lon };
     document.getElementById("originLabel").textContent = `起点: ${name}`;
     document.getElementById("originInput").value = name;
+    document.getElementById("originCandidates").style.display = "none";
 
     document.querySelectorAll("#presetBtns button").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.name === name);
@@ -632,6 +717,7 @@
     renderWarpedCoast();
     renderMunis();
     renderDestList();
+    updateZoomLimit();
     if (panToOrigin) map.panTo([lat, lon]);
   }
 
@@ -725,7 +811,6 @@
       }
     }
 
-    // 黄色いルート線はワープ0%（通常地図）のときのみ描画
     if (warpRatio <= 0.001) {
       const latlngs = pathNodes.map(idx => [NODES[idx][1], NODES[idx][2]]);
       latlngs.push([item.m.lat, item.m.lon]);
@@ -753,7 +838,7 @@
     for (const item of muniResults) {
       if (!isFinite(item.time)) continue;
       if (item.time <= 120) within2h++;
-      if (maxFilterMin < 720 && item.time > maxFilterMin) continue;
+      if (isFinite(maxFilterMin) && item.time > maxFilterMin) continue;
 
       item.curLat = item.m.lat + (item.wLat - item.m.lat) * warpRatio;
       item.curLon = item.m.lon + (item.wLon - item.m.lon) * warpRatio;
@@ -788,7 +873,6 @@
     renderLabels();
   }
 
-  // ズームアップ時（Zoom 9以上）に画面中心から近い最大30件の市町村ラベルを表示
   function renderLabels() {
     labelLayer.clearLayers();
     if (!document.getElementById("chkMunis").checked) return;
@@ -801,7 +885,7 @@
     const visible = [];
     for (const item of muniResults) {
       if (!isFinite(item.time)) continue;
-      if (maxFilterMin < 720 && item.time > maxFilterMin) continue;
+      if (isFinite(maxFilterMin) && item.time > maxFilterMin) continue;
       if (!bounds.contains([item.curLat, item.curLon])) continue;
       const d2 = (item.curLat - center.lat) ** 2 + (item.curLon - center.lon) ** 2;
       visible.push({ item, d2 });
@@ -856,26 +940,132 @@
     }
   }
 
+  // 同名駅・複数候補対応の起点検索
   function searchOrigin() {
     const q = document.getElementById("originInput").value.trim();
+    const candBox = document.getElementById("originCandidates");
+    candBox.style.display = "none";
+    candBox.innerHTML = "";
     if (!q) return;
+
+    // 1. 緯度経度入力
     const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*[,、\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (coordMatch) {
       setOrigin(`${coordMatch[1]}, ${coordMatch[2]}`, parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), true);
       return;
     }
-    const cleanQ = q.replace(/駅$/, "");
-    const foundNode = NODES.find(n => n[0] === q || n[0] === cleanQ) || NODES.find(n => n[0].includes(cleanQ));
-    if (foundNode) {
-      setOrigin(foundNode[0], foundNode[1], foundNode[2], true);
+
+    const tokens = q.split(/[\s ]+/).filter(Boolean);
+    const cleanTokens = tokens.map(t => t.replace(/駅$/, ""));
+    const rawClean = q.replace(/駅$/, "");
+
+    const rawCandidates = [];
+
+    // 2. 駅・空港・港ノードから検索
+    for (let i = 0; i < NODES.length; i++) {
+      const nd = NODES[i];
+      const name = nd[0];
+      const lat = nd[1], lon = nd[2], type = nd[3];
+      const suffix = (type === 0) ? "駅" : "";
+      const displayName = `${name}${suffix}`;
+
+      // まず駅名自体で粗く絞る（複数語の場合は最寄り市町村名も含めて判定）
+      let matched = false;
+      let score = 0;
+
+      if (tokens.length === 1) {
+        if (name === q || name === rawClean || displayName === q) {
+          matched = true;
+          score = 100;
+        } else if (name.includes(rawClean)) {
+          matched = true;
+          score = 50;
+        }
+      } else {
+        // 例: 「大阪 池田」のように都道府県・市町村＋駅名で検索
+        const anyNameHit = cleanTokens.some(t => name.includes(t));
+        if (anyNameHit) {
+          const nm = getNearestMuni(lat, lon);
+          const fullText = `${nm ? nm.p + " " + nm.c : ""} ${displayName}`;
+          if (cleanTokens.every(t => fullText.includes(t))) {
+            matched = true;
+            score = cleanTokens.some(t => name === t) ? 95 : 60;
+          }
+        }
+      }
+
+      if (matched) {
+        // 同一駅（同名かつ距離1.0km以内）の重複ノードを除外
+        const isDup = rawCandidates.some(c =>
+          c.kind === "node" && c.name === displayName && haversineKm(c.lat, c.lon, lat, lon) < 1.0
+        );
+        if (!isDup) {
+          const nm = getNearestMuni(lat, lon);
+          const sub = nm ? `${nm.p} ${nm.c}` : `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+          rawCandidates.push({ kind: "node", name: displayName, sub, lat, lon, score });
+        }
+      }
+    }
+
+    // 3. 市町村から検索
+    for (let i = 0; i < MUNIS.length; i++) {
+      const m = MUNIS[i];
+      const full = `${m.p} ${m.c}`;
+      let matched = false;
+      let score = 0;
+
+      if (tokens.length === 1) {
+        if (m.c === q || (m.p + m.c) === q) {
+          matched = true;
+          score = 90;
+        } else if (m.c.includes(q)) {
+          matched = true;
+          score = 40;
+        }
+      } else if (tokens.every(t => full.includes(t))) {
+        matched = true;
+        score = 85;
+      }
+
+      if (matched) {
+        rawCandidates.push({ kind: "muni", name: m.c, sub: m.p, lat: m.lat, lon: m.lon, score });
+      }
+    }
+
+    if (rawCandidates.length === 0) {
+      alert(`「${q}」が見つかりませんでした。駅名・市町村名・緯度,経度で入力してください。`);
       return;
     }
-    const foundMuni = MUNIS.find(m => m.c === q || (m.p + m.c) === q) || MUNIS.find(m => m.c.includes(q));
-    if (foundMuni) {
-      setOrigin(foundMuni.c, foundMuni.lat, foundMuni.lon, true);
+
+    // 完全一致があれば完全一致系のみを優先表示
+    const exacts = rawCandidates.filter(c => c.score >= 85);
+    const list = (exacts.length > 0 ? exacts : rawCandidates)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 20);
+
+    // 候補が1件だけなら即適用
+    if (list.length === 1) {
+      setOrigin(list[0].name, list[0].lat, list[0].lon, true);
       return;
     }
-    alert(`「${q}」が見つかりませんでした。駅名・市町村名・緯度,経度で入力してください。`);
+
+    // 複数候補がある場合はリスト表示して選択させる
+    const header = document.createElement("div");
+    header.className = "cand-header";
+    header.textContent = `候補が ${list.length} 件あります（選択してください）`;
+    candBox.appendChild(header);
+
+    for (const c of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cand-btn";
+      btn.innerHTML = `<span>${c.name}</span><span class="cand-sub">${c.sub}</span>`;
+      btn.addEventListener("click", () => {
+        setOrigin(c.name, c.lat, c.lon, true);
+      });
+      candBox.appendChild(btn);
+    }
+    candBox.style.display = "block";
   }
 
   const presetBox = document.getElementById("presetBtns");
@@ -902,15 +1092,45 @@
     document.getElementById("btnWarp0").classList.toggle("primary", val === 0);
     renderWarpedCoast();
     renderMunis();
+    updateZoomLimit();
   }
   document.getElementById("warpSlider").addEventListener("input", e => updateWarp(parseInt(e.target.value, 10)));
   document.getElementById("btnWarp100").addEventListener("click", () => updateWarp(100));
   document.getElementById("btnWarp0").addEventListener("click", () => updateWarp(0));
 
-  document.getElementById("filterSlider").addEventListener("input", e => {
-    maxFilterMin = parseInt(e.target.value, 10);
-    document.getElementById("filterVal").textContent = maxFilterMin >= 720 ? "すべて表示" : `${formatTime(maxFilterMin)}以内`;
+  // 到達時間フィルタ（スライダー＆数値入力の双方向連動）
+  const filterSlider = document.getElementById("filterSlider");
+  const filterNumber = document.getElementById("filterNumber");
+  const filterVal = document.getElementById("filterVal");
+
+  function applyTimeFilter(mins) {
+    maxFilterMin = mins;
+    filterVal.textContent = !isFinite(mins) ? "すべて表示" : `${formatTime(mins)}以内`;
     renderMunis();
+  }
+
+  filterSlider.addEventListener("input", e => {
+    const v = parseInt(e.target.value, 10);
+    if (v >= 720) {
+      filterNumber.value = "";
+      applyTimeFilter(Infinity);
+    } else {
+      filterNumber.value = v;
+      applyTimeFilter(v);
+    }
+  });
+
+  filterNumber.addEventListener("input", e => {
+    const raw = e.target.value.trim();
+    if (raw === "") {
+      filterSlider.value = 720;
+      applyTimeFilter(Infinity);
+      return;
+    }
+    const v = Math.max(1, parseInt(raw, 10));
+    if (isNaN(v)) return;
+    filterSlider.value = Math.min(720, Math.max(30, v));
+    applyTimeFilter(v);
   });
 
   document.getElementById("destSearch").addEventListener("input", renderDestList);
