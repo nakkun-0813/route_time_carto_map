@@ -18,9 +18,5 @@ jobs:
           SAKURA_USER: ${{ secrets.SAKURA_USER }}
           SAKURA_PASSWORD: ${{ secrets.SAKURA_PASSWORD }}
         run: |
-          curl --ftp-ssl --ftp-create-dirs -T cartogram_general.html \
-            "ftp://${SAKURA_HOST}/www/natsukiyoneda/cartogram/cartogram_general.html" \
-            --user "${SAKURA_USER}:${SAKURA_PASSWORD}"
-          curl --ftp-ssl --ftp-create-dirs -T general_base_data.js \
-            "ftp://${SAKURA_HOST}/www/natsukiyoneda/cartogram/general_base_data.js" \
-            --user "${SAKURA_USER}:${SAKURA_PASSWORD}"
+          curl --ssl-reqd --ftp-create-dirs -T cartogram_general.html "ftp://${SAKURA_HOST}/www/natsukiyoneda/cartogram/cartogram_general.html" --user "${SAKURA_USER}:${SAKURA_PASSWORD}"
+          curl --ssl-reqd --ftp-create-dirs -T general_base_data.js "ftp://${SAKURA_HOST}/www/natsukiyoneda/cartogram/general_base_data.js" --user "${SAKURA_USER}:${SAKURA_PASSWORD}"
