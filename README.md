@@ -1,9 +1,9 @@
-# 時間距離カルトマップ（全国汎用版・任意起点対応）
+# 時間距離カルトグラム（全国汎用版・任意起点対応）
 
 日本の全 **1,741 市町村** を対象に、任意の起点（駅・市町村・緯度経度）からの**公共交通機関による所要時間（時間距離）**をリアルタイム計算し、日本列島を歪めて可視化するインタラクティブなWebアプリケーションです。
 
-- **公開ページ（WordPress）:** https://natsukiyoneda.com/time-route-carto-map/
-- **全画面ダイレクトURL:** https://natsukiyoneda.com/carto-map/carto_map_general.html
+- **公開ページ（WordPress）:** https://natsukiyoneda.com/time-distance-cartogram/
+- **全画面ダイレクトURL:** https://natsukiyoneda.com/cartogram/cartogram_general.html
 
 ---
 
@@ -41,7 +41,7 @@
   - 離島における最寄り空港の紐づけを**距離25km以内（同一島内に空港がある場合のみ）**に制限。これにより、空港のない小笠原村などが八丈島空港経由になる誤判定を防ぎ、確実に航路（おがさわら丸等）を選択。
 - **BFSによる到達性検証:** ビルド時に東京駅から全ノードへ幅優先探索（BFS）を実行し、孤立ノードや到達不可市町村が残っていないか自動検証（1,741 / 1,741 件）。
 
-### 2. フロントエンド（`carto_map_general.html`）
+### 2. フロントエンド（`cartogram_general.html`）
 - `general_base_data.js` を読み込み、クライアントサイド（JavaScript）でダイクストラ法による最短経路計算と座標ワープを実行。
 - サーバー側へのAPI通信が不要なため、静的ファイル2点のみで完結します。
 
@@ -50,21 +50,21 @@
 ## ディレクトリ構成
 
 ```text
-route_time_carto_map/
+japan-time-distance-cartogram/
 ├── .github/
 │   └── workflows/
 │       └── deploy.yml          # さくらサーバーへの自動デプロイ設定（GitHub Actions）
 ├── build_general_base.py       # ネットワーク＆地図データ生成スクリプト
 ├── build_air_routes_csv.py     # 国内空路CSV生成補助スクリプト
 ├── build_ferry_routes_csv.py   # 離島航路CSV生成補助スクリプト
-├── carto_map_general.html      # フロントエンド本体（地図描画・経路探索UI）
+├── cartogram_general.html      # フロントエンド本体（地図描画・経路探索UI）
 ├── general_base_data.js        # ビルド済みデータ（駅・港・空港・市町村・日本地図ポリゴン）
 ├── .gitignore                  # source/（元CSV）や一時ファイルを除外
 ├── LICENSE                     # MIT License
 └── README.md
 ```
 
-※ 元データ（`source/` 内の駅データCSV・市町村CSV・航路／空路CSV等）はライセンスおよびリポジトリ容量の観点から `.gitignore` で除外しています。公開環境ではビルド済みの `general_base_data.js` と `carto_map_general.html` のみを使用します。
+※ 元データ（`source/` 内の駅データCSV・市町村CSV・航路／空路CSV等）はライセンスおよびリポジトリ容量の観点から `.gitignore` で除外しています。公開環境ではビルド済みの `general_base_data.js` と `cartogram_general.html` のみを使用します。
 
 ---
 
@@ -95,7 +95,7 @@ route_time_carto_map/
 `main` ブランチへの `push` をトリガーに、**GitHub Actions**（`.github/workflows/deploy.yml`）が自動実行されます。
 
 1. `actions/checkout@v4` でリポジトリを取得。
-2. `curl` を用いた **FTPS転送** により、`carto_map_general.html` と `general_base_data.js` の2ファイルをさくらのレンタルサーバ（`/www/natsukiyoneda/carto-map/`）へアップロード。
+2. `curl` を用いた **FTPS転送** により、`cartogram_general.html` と `general_base_data.js` の2ファイルをさくらのレンタルサーバ（`/www/natsukiyoneda/cartogram/`）へアップロード。
 3. WordPress 固定ページ内の `<iframe>` に即時反映されます。
 
 ### 必要な GitHub Secrets
