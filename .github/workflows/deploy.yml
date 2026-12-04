@@ -1,4 +1,4 @@
-name: Deploy to Sakura Server
+name: Deploy Cartogram to Sakura
 
 on:
   push:
@@ -12,11 +12,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Upload files via FTPS
+      - name: Upload files to Sakura via FTPS (curl)
         env:
           SAKURA_HOST: ${{ secrets.SAKURA_HOST }}
           SAKURA_USER: ${{ secrets.SAKURA_USER }}
           SAKURA_PASSWORD: ${{ secrets.SAKURA_PASSWORD }}
         run: |
-          curl --ssl-reqd --ftp-create-dirs -T cartogram_general.html "ftp://${SAKURA_HOST}/www/natsukiyoneda/cartogram/cartogram_general.html" --user "${SAKURA_USER}:${SAKURA_PASSWORD}"
-          curl --ssl-reqd --ftp-create-dirs -T general_base_data.js "ftp://${SAKURA_HOST}/www/natsukiyoneda/cartogram/general_base_data.js" --user "${SAKURA_USER}:${SAKURA_PASSWORD}"
+          HOST=$(printf '%s' "$SAKURA_HOST" | tr -d '[:space:]' | sed 's|^ftp://||')
+          USER=$(printf '%s' "$SAKURA_USER" | tr -d '[:space:]')
+          PASS=$(printf '%s' "$SAKURA_PASSWORD" | tr -d '\r\n')
+          if [ -z "$HOST" ]; then echo "Error: SAKURA_HOST is empty"; exit 1; fi
+          curl --fail --show-error --ssl-reqd --ftp-create-dirs -k -u "${USER}:${PASS}" -T cartogram_general.html "ftp://${HOST}/www/natsukiyoneda/cartogram/cartogram_general.html"
+          curl --fail --show-error --ssl-reqd --ftp-create-dirs -k -u "${USER}:${PASS}" -T general_base_data.js "ftp://${HOST}/www/natsukiyoneda/cartogram/general_base_data.js"
