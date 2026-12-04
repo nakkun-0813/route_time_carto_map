@@ -1,1 +1,26 @@
-git commit -m "Update deploy.yml for carto_map_general.html"
+name: Deploy Carto Map to Sakura
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Upload files to Sakura via FTPS (curl)
+        env:
+          SAKURA_HOST: ${{ secrets.SAKURA_HOST }}
+          SAKURA_USER: ${{ secrets.SAKURA_USER }}
+          SAKURA_PASSWORD: ${{ secrets.SAKURA_PASSWORD }}
+        run: |
+          HOST=$(printf '%s' "$SAKURA_HOST" | tr -d '[:space:]' | sed 's|^ftp://||')
+          USER=$(printf '%s' "$SAKURA_USER" | tr -d '[:space:]')
+          PASS=$(printf '%s' "$SAKURA_PASSWORD" | tr -d '\r\n')
+          if [ -z "$HOST" ]; then echo "Error: SAKURA_HOST is empty"; exit 1; fi
+          curl --fail --show-error --ssl-reqd -k -u "${USER}:${PASS}" -T carto_map_general.html "ftp://${HOST}/www/natsukiyoneda/carto-map/carto_map_general.html"
+          curl --fail --show-error --ssl-reqd -k -u "${USER}:${PASS}" -T general_base_data.js "ftp://${HOST}/www/natsukiyoneda/carto-map/general_base_data.js"
