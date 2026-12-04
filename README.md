@@ -1,9 +1,9 @@
-# 時間距離カオスマップ（全国汎用版・任意起点対応）
+# 時間距離カルトマップ（全国汎用版・任意起点対応）
 
 日本の全 **1,741 市町村** を対象に、任意の起点（駅・市町村・緯度経度）からの**公共交通機関による所要時間（時間距離）**をリアルタイム計算し、日本列島を歪めて可視化するインタラクティブなWebアプリケーションです。
 
-- **公開ページ（WordPress）:** https://natsukiyoneda.com/時間距離カオスマップ/
-- **全画面ダイレクトURL:** https://natsukiyoneda.com/chaos-map/chaos_map_general.html
+- **公開ページ（WordPress）:** https://natsukiyoneda.com/時間距離カルトマップ/
+- **全画面ダイレクトURL:** https://natsukiyoneda.com/carto-map/carto_map_general.html
 
 ---
 
@@ -12,7 +12,7 @@
 - **全国 1,741 市町村 100% 到達対応**
   鉄道・新幹線・国内全89空港の空路・離島航路（フェリー／高速船）・連絡バスを統合したネットワークを構築し、本土から遠隔離島（小笠原村・青ヶ島村・大東諸島など）まで漏れなく到達経路を算出します。
 - **任意起点からのリアルタイム計算（プリセット＆自由入力対応）**
-  全国主要12駅（札幌・仙台・大宮・東京・横浜・名古屋・金沢・京都・大阪・広島・松江・博多）のワンクリックプリセットに加え、**任意の駅名・市町村名、または緯度経度（例: `35.6812, 139.7671`）を直接入力**することで、日本全国どこからでもブラウザ上で瞬時に最短経路を再計算できます。
+  全国主要12駅（東京・札幌・仙台・大宮・横浜・名古屋・金沢・京都・大阪・広島・松江・博多）のワンクリックプリセットに加え、**任意の駅名・市町村名、または緯度経度（例: `35.6812, 139.7671`）を直接入力**することで、日本全国どこからでもブラウザ上で瞬時に最短経路を再計算できます。同名駅（例: 池田駅）は都道府県・市町村付きの候補リストから選択可能です。
 - **時間距離ワープ（空間変形）スライダー**
   通常の日本地図（0%）から時間距離地形（100%）までシームレスにモーフィング表示。新幹線や空路による「地理的には遠いのに時間的には近い」空間の歪みを直感的に体験できます。
 - **経路詳細・移動モードの可視化**
@@ -21,7 +21,7 @@
   - 元の日本列島の輪郭（ゴースト線）の表示切替
   - 同心円リング（時間ラベル付き）の表示切替
   - 空港マーカー・背景ダーク地図タイルの切替
-  - 到達時間フィルタ・目的地逆引き検索
+  - 到達時間フィルタ（スライダー＆数値直接入力対応）・目的地逆引き検索
 
 ---
 
@@ -40,7 +40,7 @@
   - 離島における最寄り空港の紐づけを**距離25km以内（同一島内に空港がある場合のみ）**に制限。これにより、空港のない小笠原村などが八丈島空港経由になる誤判定を防ぎ、確実に航路（おがさわら丸等）を選択。
 - **BFSによる到達性検証:** ビルド時に東京駅から全ノードへ幅優先探索（BFS）を実行し、孤立ノードや到達不可市町村が残っていないか自動検証（1,741 / 1,741 件）。
 
-### 2. フロントエンド（`chaos_map_general.html`）
+### 2. フロントエンド（`carto_map_general.html`）
 - `general_base_data.js` を読み込み、クライアントサイド（JavaScript）で最短経路計算と座標ワープを実行。
 - サーバー側へのAPI通信が不要なため、静的ファイル2点のみで完結します。
 
@@ -49,21 +49,15 @@
 ## ディレクトリ構成
 
 ```text
-route_time_chaos_map/
+route_time_carto_map/
 ├── .github/
 │   └── workflows/
 │       └── deploy.yml          # さくらサーバーへの自動デプロイ設定（GitHub Actions）
 ├── build_general_base.py       # ネットワーク＆地図データ生成スクリプト
 ├── build_air_routes_csv.py     # 国内空路CSV生成補助スクリプト
 ├── build_ferry_routes_csv.py   # 離島航路CSV生成補助スクリプト
-├── chaos_map_general.html      # フロントエンド本体（地図描画・経路探索UI）
+├── carto_map_general.html      # フロントエンド本体（地図描画・経路探索UI）
 ├── general_base_data.js        # ビルド済みデータ（駅・港・空港・市町村・日本地図ポリゴン）
 ├── .gitignore                  # source/（元CSV）や一時ファイルを除外
 ├── LICENSE                     # MIT License
 └── README.md
-
-※ 元データ（source/ 内の駅データCSV・市町村CSV・航路／空路CSV等）はライセンスおよびリポジトリ容量の観点から .gitignore で除外しています。公開環境ではビルド済みの general_base_data.js と chaos_map_general.html のみを使用します。ローカルでのビルド・更新手順前提環境Python 3.10 以上（標準ライブラリのみで動作）source/ ディレクトリに必要な元データCSVを配置済みであることデータ再生成とデプロイローカルで元データCSVまたは build_general_base.py を編集します。ビルドスクリプトを実行し、general_base_data.js を再生成します。PowerShellpython build_general_base.py
-コンソールに 到達可能: 1741 件 と表示されることを確認します。変更をコミットして main ブランチへプッシュします。PowerShellgit add .
-git commit -m "Update map data"
-git push origin main
-自動デプロイ（CI/CD）main ブランチへの push をトリガーに、GitHub Actions（.github/workflows/deploy.yml）が自動実行されます。actions/checkout@v4 でリポジトリを取得。curl を用いた FTPS転送 により、chaos_map_general.html と general_base_data.js の2ファイルをさくらのレンタルサーバ（/www/natsukiyoneda/chaos-map/）へアップロード。WordPress 固定ページ内の <iframe> に即時反映されます。必要な GitHub SecretsSecret名説明SAKURA_HOSTさくらサーバーのホスト名SAKURA_USERFTPアカウント名SAKURA_PASSWORDサーバーパスワード技術スタックデータ処理: Python 3（グラフ構築・座標間引き・BFS到達性検証）フロントエンド: HTML5 / CSS3 / Vanilla JavaScript / Leafletインフラ・CI/CD: GitHub Actions / FTPS（curl）/ さくらのレンタルサーバ / WordPressデータ出典（Data Sources）本アプリケーションのビルドには、以下の公開データ・オープンデータを加工して利用しています。鉄道駅・路線データ: 駅データ.jp（station / line / join データ）日本地図ポリゴン（GeoJSON）: dataofjapan/land（japan.geojson）全国市町村座標データ: 公開されている全国地方公共団体コード・庁舎位置データをもとに整備国内空路・離島航路データ: 公共交通オープンデータ（ODPT）および各航空会社・海運会社の公開時刻表・運航情報をもとに整備※本ツールで算出される所要時間は、平均速度・乗換時間・空港搭乗手続き時間などをモデル化した概算値であり、実際のダイヤや運行状況を保証するものではありません。License本リポジトリに含まれるソースコード（Pythonスクリプト、HTML/CSS/JavaScript）は MIT License のもとで公開されています。なお、ビルド済みデータ（general_base_data.js）に含まれる地理情報・交通データの権利は各データ提供元に帰属し、本リポジトリの MIT License の対象外となります。AuthorNatsuki Yoneda (米田 夏輝)Website: https://natsukiyoneda.com/GitHub: @nakkun-0813
