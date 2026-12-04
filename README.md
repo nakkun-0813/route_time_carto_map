@@ -2,7 +2,7 @@
 
 日本の全 **1,741 市町村** を対象に、任意の起点（駅・市町村・緯度経度）からの**公共交通機関による所要時間（時間距離）**をリアルタイム計算し、日本列島を歪めて可視化するインタラクティブなWebアプリケーションです。
 
-- **公開ページ（WordPress）:** https://natsukiyoneda.com/時間距離カルトマップ/
+- **公開ページ（WordPress）:** https://natsukiyoneda.com/time-route-carto-map/
 - **全画面ダイレクトURL:** https://natsukiyoneda.com/carto-map/carto_map_general.html
 
 ---
