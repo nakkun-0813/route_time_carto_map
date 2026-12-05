@@ -45,6 +45,32 @@
     }
     .origin-badge span.ms { font-size: 11px; color: #fca5a5; font-weight: normal; }
     .sec-title { font-size: 11px; color: #94a3b8; margin-bottom: 4px; font-weight: bold; }
+    .sec-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .sec-head .sec-title { margin-bottom: 0; }
+    .help-btn {
+      background: #1e293b;
+      color: #7dd3fc;
+      border: 1px solid #38bdf8;
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .help-btn:hover { background: #0284c7; color: #fff; }
+    .guide-link {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 11px;
+      color: #7dd3fc;
+      text-decoration: none;
+    }
+    .guide-link:hover { text-decoration: underline; }
     .row { display: flex; gap: 6px; align-items: center; }
     input[type="text"], input[type="number"] {
       flex: 1;
@@ -75,6 +101,8 @@
     button:hover { background: #334155; }
     button.primary { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: bold; }
     button.primary:hover { background: #0369a1; }
+    button.car-active { background: #d97706; border-color: #fbbf24; color: #fff; font-weight: bold; }
+    button.car-active:hover { background: #b45309; }
     button.active { background: #dc2626; border-color: #f87171; color: #fff; font-weight: bold; }
     .presets { display: flex; flex-wrap: wrap; gap: 4px; }
     .mode-btns { display: flex; gap: 6px; }
@@ -167,13 +195,88 @@
       transform: translate(-50%, -50%);
       display: inline-block;
     }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 540px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      color: #e2e8f0;
+      font-size: 13px;
+      line-height: 1.65;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .modal-header h2 { font-size: 15px; color: #38bdf8; }
+    .modal-close {
+      background: transparent;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      font-size: 14px;
+      padding: 2px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .modal-close:hover { background: #1e293b; color: #fff; }
+    .modal-box ul { padding-left: 18px; margin: 8px 0 12px; }
+    .modal-box li { margin-bottom: 5px; color: #cbd5e1; }
+    .modal-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 14px;
+      font-size: 12px;
+    }
+    .modal-table th, .modal-table td {
+      border: 1px solid #1e293b;
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .modal-table th { background: #1e293b; color: #f8fafc; }
+    .modal-table td { background: #0b1120; color: #cbd5e1; }
+    .modal-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 10px;
+      border-top: 1px solid #1e293b;
+    }
   </style>
 </head>
 <body>
   <div id="sidebar">
     <div>
       <h1>時間距離カルトグラム</h1>
-      <div class="sub">全国任意起点対応（公共交通機関・地形変形版）</div>
+      <div class="sub" id="subTitle">全国任意起点対応（公共交通機関・地形変形版）</div>
+      <a class="guide-link" href="./guide.html" target="_blank" rel="noopener noreferrer">📖 使い方・基準スケールの解説ページ ↗</a>
+    </div>
+
+    <div>
+      <div class="sec-title">移動手段モード</div>
+      <div class="mode-btns">
+        <button id="btnModeTransit" class="primary">🚆 公共交通</button>
+        <button id="btnModeCar">🚗 自動車 (OSRM)</button>
+      </div>
     </div>
 
     <div class="origin-badge">
@@ -205,6 +308,21 @@
       <input type="range" id="warpSlider" min="0" max="100" value="100" />
     </div>
 
+    <div>
+      <div class="sec-head">
+        <div class="sec-title">基準スケール（等倍時速）: <span id="scaleVal">90 km/h</span></div>
+        <button type="button" class="help-btn" id="openScaleHelp">？ 解説</button>
+      </div>
+      <input type="range" id="scaleSlider" min="60" max="150" step="10" value="90" />
+      <div class="presets" id="scalePresets" style="margin-top:4px;">
+        <button data-speed="60">60km/h</button>
+        <button data-speed="80">80km/h</button>
+        <button data-speed="100">100km/h</button>
+        <button data-speed="120">120km/h</button>
+        <button data-speed="150">150km/h</button>
+      </div>
+    </div>
+
     <div class="checks">
       <label><input type="checkbox" id="chkGhost" checked /> 元の日本列島の輪郭（ゴースト線）</label>
       <label><input type="checkbox" id="chkRings" checked /> 同心円リング（時間ラベル付き）</label>
@@ -229,7 +347,7 @@
 
     <div id="resultList"></div>
 
-    <div class="legend">
+    <div class="legend" id="legendBox">
       <div><span class="dot" style="background:#c084fc;"></span>新幹線</div>
       <div><span class="dot" style="background:#22c55e;"></span>在来線・私鉄</div>
       <div><span class="dot" style="background:#38bdf8;"></span>空路（飛行機）</div>
@@ -239,6 +357,36 @@
   </div>
 
   <div id="map"></div>
+
+  <div id="scaleModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="scaleModalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="scaleModalTitle">基準スケール（等倍時速）とは？</h2>
+        <button type="button" class="modal-close" id="closeScaleHelp">✕</button>
+      </div>
+      <p>
+        <strong>「起点から一直線に時速◯◯kmで進めた場合を、元の日本地図と同じ大きさ（等倍）とする定規」</strong>です。
+      </p>
+      <ul>
+        <li><strong>実効速度 ＞ 基準スケール</strong> → 元の地図より<strong>内側に縮む</strong>（速くて近い）</li>
+        <li><strong>実効速度 ＜ 基準スケール</strong> → 元の地図より<strong>外側に膨らむ</strong>（迂回・低速で遠い）</li>
+      </ul>
+      <table class="modal-table">
+        <thead>
+          <tr><th>目的</th><th>目安</th><th>見え方</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>公共交通 ⇄ 自動車を比較</td><td><b>90 km/h</b></td><td>公共交通は縮み、自動車はやや膨らむ差が明瞭</td></tr>
+          <tr><td>公共交通の全国を俯瞰</td><td><b>120〜150 km/h</b></td><td>本土が6〜8時間圏に収まり密集を回避</td></tr>
+          <tr><td>自動車の道路網を分析</td><td><b>60〜80 km/h</b></td><td>高速沿いが等倍前後になり地方との差がくっきり</td></tr>
+        </tbody>
+      </table>
+      <div class="modal-footer">
+        <a class="guide-link" href="./guide.html" target="_blank" rel="noopener noreferrer" style="margin-top:0;">📖 詳しい解説ページを開く ↗</a>
+        <button type="button" class="primary" id="closeScaleHelpBtn">閉じる</button>
+      </div>
+    </div>
+  </div>
 
 <script>
 (function() {
@@ -257,7 +405,10 @@
   const RAIL_COUNT = (BASE.meta && BASE.meta.rail_count) ? BASE.meta.rail_count : NODES.length;
 
   const KM_PER_DEG_LAT = 111.32;
-  const KM_PER_MIN = 1.0;
+  let refSpeedKmh = 90;              // 等倍基準の時速（初期値 90km/h）
+  let kmPerMin = refSpeedKmh / 60.0; // 1分あたりの仮想距離(km)
+  const CAR_UNREACHABLE = 65535;
+  const CAR_MAX_WARP_MIN = 1440;     // 自動車モードのワープ上限（24時間）
 
   const MODE_COLORS = {
     0: "#22c55e",
@@ -266,6 +417,17 @@
     3: "#38bdf8",
     4: "#f97316",
   };
+
+  function getCarTimeColor(mins) {
+    if (mins <= 120) return "#22c55e"; // 2時間以内
+    if (mins <= 240) return "#eab308"; // 4時間以内
+    if (mins <= 480) return "#f97316"; // 8時間以内
+    return "#ef4444";                  // 8時間超
+  }
+
+  let transportMode = "transit"; // "transit" | "car"
+  let carMatrix = null;          // Uint16Array (N * N)
+  let carMatrixLoading = false;
 
   let currentOrigin = PRESETS[0] || { name: "東京駅", lat: 35.6812, lon: 139.7671 };
   let warpRatio = 1.0;
@@ -281,7 +443,7 @@
     zoomControl: true,
     preferCanvas: true,
     maxBoundsViscosity: 0.75
-  }).setView([currentOrigin.lat, currentOrigin.lon], 6);
+  }).setView([currentOrigin.lat, currentOrigin.lon], 5);
 
   const darkTile = L.tileLayer(
     "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
@@ -317,25 +479,89 @@
   }
 
   function getMarkerRadius(zoom) {
-    if (zoom <= 6) return 3.2;
-    if (zoom === 7) return 4.5;
-    if (zoom === 8) return 6.5;
-    if (zoom === 9) return 9.0;
-    return 12.0;
+    if (zoom <= 5) return 2.2;
+    if (zoom === 6) return 2.8;
+    if (zoom === 7) return 3.8;
+    if (zoom === 8) return 5.2;
+    if (zoom === 9) return 7.2;
+    return 9.5;
   }
 
-  function getNearestMuni(lat, lon) {
-    let best = null;
+  function getNearestMuniIndex(lat, lon) {
+    let bestIdx = 0;
     let bestD = Infinity;
     for (let i = 0; i < MUNIS.length; i++) {
       const m = MUNIS[i];
       const d = (m.lat - lat) ** 2 + (m.lon - lon) ** 2;
       if (d < bestD) {
         bestD = d;
-        best = m;
+        bestIdx = i;
       }
     }
-    return best;
+    return bestIdx;
+  }
+
+  function getNearestMuni(lat, lon) {
+    return MUNIS[getNearestMuniIndex(lat, lon)] || null;
+  }
+
+  async function ensureCarMatrixLoaded() {
+    if (carMatrix) return true;
+    if (carMatrixLoading) return false;
+    carMatrixLoading = true;
+    const btnCar = document.getElementById("btnModeCar");
+    const origText = btnCar.textContent;
+    btnCar.textContent = "🚗 読込中...";
+    try {
+      const res = await fetch("./car_matrix.bin");
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buf = await res.arrayBuffer();
+      const arr = new Uint16Array(buf);
+      if (arr.length !== MUNIS.length * MUNIS.length) {
+        throw new Error(`サイズ不一致: ${arr.length} !== ${MUNIS.length * MUNIS.length}`);
+      }
+      carMatrix = arr;
+      return true;
+    } catch (err) {
+      alert(
+        "car_matrix.bin の読み込みに失敗しました。\n" +
+        "ローカルで確認する場合は VS Code の Live Server や `python -m http.server` 経由で開いてください。\n\n" +
+        `詳細: ${err.message}`
+      );
+      return false;
+    } finally {
+      carMatrixLoading = false;
+      btnCar.textContent = origText;
+    }
+  }
+
+  function updateLegendAndHeader() {
+    const sub = document.getElementById("subTitle");
+    const legend = document.getElementById("legendBox");
+    const btnTransit = document.getElementById("btnModeTransit");
+    const btnCar = document.getElementById("btnModeCar");
+
+    if (transportMode === "car") {
+      btnTransit.classList.remove("primary");
+      btnCar.classList.add("car-active");
+      sub.textContent = "全国任意起点対応（自動車・OSRM道路網版 / 描画上限24h）";
+      legend.innerHTML = `
+        <div><span class="dot" style="background:#22c55e;"></span>2時間以内</div>
+        <div><span class="dot" style="background:#eab308;"></span>4時間以内</div>
+        <div><span class="dot" style="background:#f97316;"></span>8時間以内</div>
+        <div><span class="dot" style="background:#ef4444;"></span>8時間超</div>
+      `;
+    } else {
+      btnTransit.classList.add("primary");
+      btnCar.classList.remove("car-active");
+      sub.textContent = "全国任意起点対応（公共交通機関・地形変形版）";
+      legend.innerHTML = `
+        <div><span class="dot" style="background:#c084fc;"></span>新幹線</div>
+        <div><span class="dot" style="background:#22c55e;"></span>在来線・私鉄</div>
+        <div><span class="dot" style="background:#38bdf8;"></span>空路（飛行機）</div>
+        <div><span class="dot" style="background:#f97316;"></span>路線バス・フェリー</div>
+      `;
+    }
   }
 
   // 最遠点が見える倍率＋1段階の余白までにズームアウトを制限
@@ -511,7 +737,7 @@
     const gridStep = 0.4;
     const grid = new Map();
     for (const r of muniResults) {
-      if (!isFinite(r.time)) continue;
+      if (!isFinite(r.warpTime)) continue;
       const gx = Math.floor(r.m.lon / gridStep);
       const gy = Math.floor(r.m.lat / gridStep);
       const key = `${gx},${gy}`;
@@ -544,7 +770,7 @@
       const top = [];
       for (const r of cands) {
         const d2 = (r.m.lat - vLat) ** 2 + (r.m.lon - vLon) ** 2;
-        top.push([d2, r.time]);
+        top.push([d2, r.warpTime]);
       }
       top.sort((a, b) => a[0] - b[0]);
       const kCount = Math.min(3, top.length);
@@ -559,7 +785,7 @@
       const ky = (vLat - origLat) * KM_PER_DEG_LAT;
       const geoDist = Math.hypot(kx, ky);
       if (geoDist < 0.05) return [origLat, origLon];
-      const scale = (estTime * KM_PER_MIN) / geoDist;
+      const scale = (estTime * kmPerMin) / geoDist;
       return [
         origLat + (ky * scale) / KM_PER_DEG_LAT,
         origLon + (kx * scale) / kmPerDegLon
@@ -583,6 +809,8 @@
 
   function renderWarpedCoast() {
     warpedCoastLayer.clearLayers();
+    const borderCol = (transportMode === "car") ? "#fcd34d" : "#7dd3fc";
+    const fillCol   = (transportMode === "car") ? "#662d0b" : "#244b7a";
     for (const poly of warpedPrefPolys) {
       const latlngs = [];
       for (let i = 0; i < poly.origPts.length; i++) {
@@ -594,11 +822,11 @@
         ]);
       }
       L.polygon(latlngs, {
-        color: "#38bdf8",
-        weight: 1.0,
-        opacity: 0.45,
-        fillColor: "#1e3a5f",
-        fillOpacity: 0.35,
+        color: borderCol,
+        weight: 1.3,
+        opacity: 0.72,
+        fillColor: fillCol,
+        fillOpacity: 0.55,
         interactive: false
       }).addTo(warpedCoastLayer);
     }
@@ -615,39 +843,6 @@
       btn.classList.toggle("active", btn.dataset.name === name);
     });
 
-    let originBlock = 0, minOrigD = Infinity;
-    for (const m of MUNIS) {
-      const d = haversineKm(lat, lon, m.lat, m.lon);
-      if (d < minOrigD) { minOrigD = d; originBlock = m.blk || 0; }
-    }
-
-    const seeds = [];
-    for (let i = 0; i < NODES.length; i++) {
-      const nd = NODES[i];
-      if (Math.abs(nd[1] - lat) > 0.35 || Math.abs(nd[2] - lon) > 0.35) continue;
-      const d = haversineKm(lat, lon, nd[1], nd[2]);
-      if (d <= 1.5) {
-        seeds.push([i, Math.max(1.0, d * 12.0), 4]);
-      } else if (d <= 25.0) {
-        seeds.push([i, 5.0 + (d * 1.3 / 25.0) * 60.0, 4]);
-      }
-    }
-    if (seeds.length === 0) {
-      let bestI = 0, bestD = Infinity;
-      for (let i = 0; i < NODES.length; i++) {
-        const d = haversineKm(lat, lon, NODES[i][1], NODES[i][2]);
-        if (d < bestD) { bestD = d; bestI = i; }
-      }
-      seeds.push([bestI, 5.0 + (bestD * 1.3 / 25.0) * 60.0, 4]);
-    }
-
-    const res = runDijkstra(seeds);
-    nodeTimes = res.dist;
-    nodeModes = res.modes;
-    nodePrev = res.prevNode;
-    nodePrevLine = res.prevLine;
-    const nodeUsedAir = res.usedAir;
-
     if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
 
     const cosLat0 = Math.cos(lat * Math.PI / 180);
@@ -658,7 +853,7 @@
       const ky = (tLat - lat) * KM_PER_DEG_LAT;
       const geoDist = Math.hypot(kx, ky);
       if (geoDist < 0.05) return [lat, lon];
-      const virtualDist = timeMin * KM_PER_MIN;
+      const virtualDist = timeMin * kmPerMin;
       const scaleRatio = virtualDist / geoDist;
       return [
         lat + (ky * scaleRatio) / KM_PER_DEG_LAT,
@@ -667,45 +862,103 @@
     }
 
     muniResults = [];
-    for (let i = 0; i < MUNIS.length; i++) {
-      const m = MUNIS[i];
-      const tRail = (m.st >= 0 && isFinite(nodeTimes[m.st])) ? (nodeTimes[m.st] + m.sta) : Infinity;
 
-      const distFromOrigin = haversineKm(lat, lon, m.lat, m.lon);
-      const sameBlockMainland = (m.isl === 0 && originBlock !== 0 && m.blk === originBlock);
-      const allowAir = (!sameBlockMainland || distFromOrigin >= 100.0);
+    if (transportMode === "car" && carMatrix) {
+      // 自動車モード（OSRM事前計算行列からO(1)参照）
+      const origMuniIdx = getNearestMuniIndex(lat, lon);
+      const origMuni = MUNIS[origMuniIdx];
+      const rowOffset = origMuniIdx * MUNIS.length;
 
-      const hasAp = (m.ap >= 0 && isFinite(nodeTimes[m.ap]));
-      const actuallyFlew = (hasAp && nodeUsedAir[m.ap] === 1);
-      const tAir = (allowAir && hasAp && (actuallyFlew || !isFinite(tRail)))
-        ? (nodeTimes[m.ap] + m.apa)
-        : Infinity;
+      for (let i = 0; i < MUNIS.length; i++) {
+        const m = MUNIS[i];
+        const rawVal = carMatrix[rowOffset + i];
+        const total = (rawVal === CAR_UNREACHABLE) ? Infinity : rawVal;
+        const warpTime = isFinite(total) ? Math.min(total, CAR_MAX_WARP_MIN) : Infinity;
+        const viaName = `自動車（${origMuni.c}基準）` + (isFinite(total) && total > CAR_MAX_WARP_MIN ? " ※描画24h上限" : "");
 
-      let total = Infinity;
-      let mainMode = 4;
-      let viaName = "";
-      let targetNode = -1;
-
-      if (tAir < tRail) {
-        total = tAir;
-        mainMode = actuallyFlew ? 3 : 4;
-        viaName = `${NODES[m.ap][0]}（アクセス${m.apa}分）`;
-        targetNode = m.ap;
-      } else if (isFinite(tRail)) {
-        total = tRail;
-        mainMode = (nodeTimes[m.st] < 3.0) ? 4 : nodeModes[m.st];
-        const suffix = (NODES[m.st][3] === 3) ? "" : "駅";
-        viaName = `${NODES[m.st][0]}${suffix}（アクセス${m.sta}分）`;
-        targetNode = m.st;
+        const [wLat, wLon] = isFinite(warpTime) ? computeWarpedLatLng(m.lat, m.lon, warpTime) : [m.lat, m.lon];
+        muniResults.push({
+          m, time: total, warpTime, mode: 99, via: viaName, targetNode: -1,
+          wLat, wLon,
+          curLat: m.lat + (wLat - m.lat) * warpRatio,
+          curLon: m.lon + (wLon - m.lon) * warpRatio
+        });
+      }
+    } else {
+      // 公共交通モード（Dijkstra）
+      let originBlock = 0, minOrigD = Infinity;
+      for (const m of MUNIS) {
+        const d = haversineKm(lat, lon, m.lat, m.lon);
+        if (d < minOrigD) { minOrigD = d; originBlock = m.blk || 0; }
       }
 
-      const [wLat, wLon] = isFinite(total) ? computeWarpedLatLng(m.lat, m.lon, total) : [m.lat, m.lon];
-      muniResults.push({
-        m, time: total, mode: mainMode, via: viaName, targetNode,
-        wLat, wLon,
-        curLat: m.lat + (wLat - m.lat) * warpRatio,
-        curLon: m.lon + (wLon - m.lon) * warpRatio
-      });
+      const seeds = [];
+      for (let i = 0; i < NODES.length; i++) {
+        const nd = NODES[i];
+        if (Math.abs(nd[1] - lat) > 0.35 || Math.abs(nd[2] - lon) > 0.35) continue;
+        const d = haversineKm(lat, lon, nd[1], nd[2]);
+        if (d <= 1.5) {
+          seeds.push([i, Math.max(1.0, d * 12.0), 4]);
+        } else if (d <= 25.0) {
+          seeds.push([i, 5.0 + (d * 1.3 / 25.0) * 60.0, 4]);
+        }
+      }
+      if (seeds.length === 0) {
+        let bestI = 0, bestD = Infinity;
+        for (let i = 0; i < NODES.length; i++) {
+          const d = haversineKm(lat, lon, NODES[i][1], NODES[i][2]);
+          if (d < bestD) { bestD = d; bestI = i; }
+        }
+        seeds.push([bestI, 5.0 + (bestD * 1.3 / 25.0) * 60.0, 4]);
+      }
+
+      const res = runDijkstra(seeds);
+      nodeTimes = res.dist;
+      nodeModes = res.modes;
+      nodePrev = res.prevNode;
+      nodePrevLine = res.prevLine;
+      const nodeUsedAir = res.usedAir;
+
+      for (let i = 0; i < MUNIS.length; i++) {
+        const m = MUNIS[i];
+        const tRail = (m.st >= 0 && isFinite(nodeTimes[m.st])) ? (nodeTimes[m.st] + m.sta) : Infinity;
+
+        const distFromOrigin = haversineKm(lat, lon, m.lat, m.lon);
+        const sameBlockMainland = (m.isl === 0 && originBlock !== 0 && m.blk === originBlock);
+        const allowAir = (!sameBlockMainland || distFromOrigin >= 100.0);
+
+        const hasAp = (m.ap >= 0 && isFinite(nodeTimes[m.ap]));
+        const actuallyFlew = (hasAp && nodeUsedAir[m.ap] === 1);
+        const tAir = (allowAir && hasAp && (actuallyFlew || !isFinite(tRail)))
+          ? (nodeTimes[m.ap] + m.apa)
+          : Infinity;
+
+        let total = Infinity;
+        let mainMode = 4;
+        let viaName = "";
+        let targetNode = -1;
+
+        if (tAir < tRail) {
+          total = tAir;
+          mainMode = actuallyFlew ? 3 : 4;
+          viaName = `${NODES[m.ap][0]}（アクセス${m.apa}分）`;
+          targetNode = m.ap;
+        } else if (isFinite(tRail)) {
+          total = tRail;
+          mainMode = (nodeTimes[m.st] < 3.0) ? 4 : nodeModes[m.st];
+          const suffix = (NODES[m.st][3] === 3) ? "" : "駅";
+          viaName = `${NODES[m.st][0]}${suffix}（アクセス${m.sta}分）`;
+          targetNode = m.st;
+        }
+
+        const [wLat, wLon] = isFinite(total) ? computeWarpedLatLng(m.lat, m.lon, total) : [m.lat, m.lon];
+        muniResults.push({
+          m, time: total, warpTime: total, mode: mainMode, via: viaName, targetNode,
+          wLat, wLon,
+          curLat: m.lat + (wLat - m.lat) * warpRatio,
+          curLon: m.lon + (wLon - m.lon) * warpRatio
+        });
+      }
     }
 
     buildWarpedCoastCache(lat, lon);
@@ -736,46 +989,44 @@
     const cosLat0 = Math.cos(currentOrigin.lat * Math.PI / 180);
     const kmPerDegLon = KM_PER_DEG_LAT * cosLat0;
     const rings = [60, 120, 180, 240, 300, 360, 420, 480];
+    const SEGMENTS = 72;
 
     for (const mins of rings) {
-      const km = mins * KM_PER_MIN;
-      L.circle([currentOrigin.lat, currentOrigin.lon], {
-        radius: km * 1000,
-        color: "#0ea5e9",
-        weight: mins % 120 === 0 ? 1.2 : 0.7,
-        opacity: mins % 120 === 0 ? 0.55 : 0.3,
-        fill: false,
-        interactive: false
-      }).addTo(ringLayer);
-
-      const labelHtml = `<span class="ring-pill">${mins}分 (${mins / 60}h)</span>`;
+      const km = mins * kmPerMin;
       const dLat = km / KM_PER_DEG_LAT;
       const dLon = km / kmPerDegLon;
 
+      // ドット・地形と完全に同じ座標変換式で同心円を生成
+      const ringPts = [];
+      for (let s = 0; s <= SEGMENTS; s++) {
+        const theta = (s / SEGMENTS) * Math.PI * 2;
+        ringPts.push([
+          currentOrigin.lat + Math.sin(theta) * dLat,
+          currentOrigin.lon + Math.cos(theta) * dLon
+        ]);
+      }
+
+      const isMajor = (mins % 120 === 0);
+      L.polyline(ringPts, {
+        color: "#38bdf8",
+        weight: isMajor ? 1.3 : 0.7,
+        opacity: isMajor ? 0.55 : 0.28,
+        dashArray: isMajor ? null : "4, 4",
+        interactive: false
+      }).addTo(ringLayer);
+
+      // ラベルは上軸（北方向）の1方向のみに整理
+      const labelHtml = `<span class="ring-pill">${mins / 60}時間 (${mins}分)</span>`;
       L.marker([currentOrigin.lat + dLat, currentOrigin.lon], {
         icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
         interactive: false
       }).addTo(ringLayer);
-
-      if (mins % 120 === 0) {
-        L.marker([currentOrigin.lat - dLat, currentOrigin.lon], {
-          icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
-          interactive: false
-        }).addTo(ringLayer);
-        L.marker([currentOrigin.lat, currentOrigin.lon + dLon], {
-          icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
-          interactive: false
-        }).addTo(ringLayer);
-        L.marker([currentOrigin.lat, currentOrigin.lon - dLon], {
-          icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
-          interactive: false
-        }).addTo(ringLayer);
-      }
     }
   }
 
   function showRouteForMuni(item) {
     if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+    if (transportMode === "car") return "";
     const targetIdx = item.targetNode;
     if (targetIdx == null || targetIdx < 0 || !nodePrev) return "";
 
@@ -844,13 +1095,17 @@
       item.curLon = item.m.lon + (item.wLon - item.m.lon) * warpRatio;
       shown++;
 
-      const color = MODE_COLORS[item.mode] || "#f97316";
+      const color = (transportMode === "car")
+        ? getCarTimeColor(item.time)
+        : (MODE_COLORS[item.mode] || "#f97316");
+
       const marker = L.circleMarker([item.curLat, item.curLon], {
         radius: radius,
         color: "#070b14",
-        weight: 1.0,
+        weight: 0.6,
+        opacity: 0.75,
         fillColor: color,
-        fillOpacity: 0.92
+        fillOpacity: 0.80
       }).addTo(muniLayer);
 
       marker.bindTooltip(`${item.m.c} (${formatTime(item.time)})`, { direction: "top" });
@@ -948,7 +1203,6 @@
     candBox.innerHTML = "";
     if (!q) return;
 
-    // 1. 緯度経度入力
     const coordMatch = q.match(/^(-?\d+(?:\.\d+)?)\s*[,、\s]\s*(-?\d+(?:\.\d+)?)$/);
     if (coordMatch) {
       setOrigin(`${coordMatch[1]}, ${coordMatch[2]}`, parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), true);
@@ -961,7 +1215,6 @@
 
     const rawCandidates = [];
 
-    // 2. 駅・空港・港ノードから検索
     for (let i = 0; i < NODES.length; i++) {
       const nd = NODES[i];
       const name = nd[0];
@@ -969,7 +1222,6 @@
       const suffix = (type === 0) ? "駅" : "";
       const displayName = `${name}${suffix}`;
 
-      // まず駅名自体で粗く絞る（複数語の場合は最寄り市町村名も含めて判定）
       let matched = false;
       let score = 0;
 
@@ -982,7 +1234,6 @@
           score = 50;
         }
       } else {
-        // 例: 「大阪 池田」のように都道府県・市町村＋駅名で検索
         const anyNameHit = cleanTokens.some(t => name.includes(t));
         if (anyNameHit) {
           const nm = getNearestMuni(lat, lon);
@@ -995,7 +1246,6 @@
       }
 
       if (matched) {
-        // 同一駅（同名かつ距離1.0km以内）の重複ノードを除外
         const isDup = rawCandidates.some(c =>
           c.kind === "node" && c.name === displayName && haversineKm(c.lat, c.lon, lat, lon) < 1.0
         );
@@ -1007,7 +1257,6 @@
       }
     }
 
-    // 3. 市町村から検索
     for (let i = 0; i < MUNIS.length; i++) {
       const m = MUNIS[i];
       const full = `${m.p} ${m.c}`;
@@ -1037,19 +1286,16 @@
       return;
     }
 
-    // 完全一致があれば完全一致系のみを優先表示
     const exacts = rawCandidates.filter(c => c.score >= 85);
     const list = (exacts.length > 0 ? exacts : rawCandidates)
       .sort((a, b) => b.score - a.score)
       .slice(0, 20);
 
-    // 候補が1件だけなら即適用
     if (list.length === 1) {
       setOrigin(list[0].name, list[0].lat, list[0].lon, true);
       return;
     }
 
-    // 複数候補がある場合はリスト表示して選択させる
     const header = document.createElement("div");
     header.className = "cand-header";
     header.textContent = `候補が ${list.length} 件あります（選択してください）`;
@@ -1067,6 +1313,23 @@
     }
     candBox.style.display = "block";
   }
+
+  // 移動手段切替イベント
+  document.getElementById("btnModeTransit").addEventListener("click", () => {
+    if (transportMode === "transit") return;
+    transportMode = "transit";
+    updateLegendAndHeader();
+    setOrigin(currentOrigin.name, currentOrigin.lat, currentOrigin.lon, false);
+  });
+
+  document.getElementById("btnModeCar").addEventListener("click", async () => {
+    if (transportMode === "car") return;
+    const ok = await ensureCarMatrixLoaded();
+    if (!ok) return;
+    transportMode = "car";
+    updateLegendAndHeader();
+    setOrigin(currentOrigin.name, currentOrigin.lat, currentOrigin.lon, false);
+  });
 
   const presetBox = document.getElementById("presetBtns");
   for (const p of PRESETS) {
@@ -1098,7 +1361,51 @@
   document.getElementById("btnWarp100").addEventListener("click", () => updateWarp(100));
   document.getElementById("btnWarp0").addEventListener("click", () => updateWarp(0));
 
-  // 到達時間フィルタ（スライダー＆数値入力の双方向連動）
+  function reapplyScale(speedKmh) {
+    refSpeedKmh = speedKmh;
+    kmPerMin = speedKmh / 60.0;
+    document.getElementById("scaleSlider").value = speedKmh;
+    document.getElementById("scaleVal").textContent = `${speedKmh} km/h`;
+    document.querySelectorAll("#scalePresets button").forEach(btn => {
+      btn.classList.toggle("primary", parseInt(btn.dataset.speed, 10) === speedKmh);
+    });
+
+    const lat = currentOrigin.lat;
+    const lon = currentOrigin.lon;
+    const cosLat0 = Math.cos(lat * Math.PI / 180);
+    const kmPerDegLon = KM_PER_DEG_LAT * cosLat0;
+
+    for (const item of muniResults) {
+      if (!isFinite(item.warpTime)) continue;
+      const kx = (item.m.lon - lon) * kmPerDegLon;
+      const ky = (item.m.lat - lat) * KM_PER_DEG_LAT;
+      const geoDist = Math.hypot(kx, ky);
+      if (geoDist < 0.05) {
+        item.wLat = lat;
+        item.wLon = lon;
+      } else {
+        const scaleRatio = (item.warpTime * kmPerMin) / geoDist;
+        item.wLat = lat + (ky * scaleRatio) / KM_PER_DEG_LAT;
+        item.wLon = lon + (kx * scaleRatio) / kmPerDegLon;
+      }
+      item.curLat = item.m.lat + (item.wLat - item.m.lat) * warpRatio;
+      item.curLon = item.m.lon + (item.wLon - item.m.lon) * warpRatio;
+    }
+
+    buildWarpedCoastCache(lat, lon);
+    drawOriginAndRings();
+    renderWarpedCoast();
+    renderMunis();
+    updateZoomLimit();
+  }
+
+  document.getElementById("scaleSlider").addEventListener("input", e => {
+    reapplyScale(parseInt(e.target.value, 10));
+  });
+  document.querySelectorAll("#scalePresets button").forEach(btn => {
+    btn.addEventListener("click", () => reapplyScale(parseInt(btn.dataset.speed, 10)));
+  });
+
   const filterSlider = document.getElementById("filterSlider");
   const filterNumber = document.getElementById("filterNumber");
   const filterVal = document.getElementById("filterVal");
@@ -1152,6 +1459,16 @@
     if (e.target.checked) darkTile.addTo(map); else map.removeLayer(darkTile);
   });
 
+  // 解説モーダル開閉
+  const scaleModal = document.getElementById("scaleModal");
+  function openScaleModal() { scaleModal.classList.add("open"); }
+  function closeScaleModal() { scaleModal.classList.remove("open"); }
+  document.getElementById("openScaleHelp").addEventListener("click", openScaleModal);
+  document.getElementById("closeScaleHelp").addEventListener("click", closeScaleModal);
+  document.getElementById("closeScaleHelpBtn").addEventListener("click", closeScaleModal);
+  scaleModal.addEventListener("click", e => { if (e.target === scaleModal) closeScaleModal(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeScaleModal(); });
+
   map.on("zoomend moveend", renderLabels);
   map.on("zoomend", () => {
     const r = getMarkerRadius(map.getZoom());
@@ -1160,6 +1477,7 @@
 
   drawGhostJapan();
   drawAirports();
+  updateLegendAndHeader();
   setOrigin(currentOrigin.name, currentOrigin.lat, currentOrigin.lon, true);
 })();
 </script>
