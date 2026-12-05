@@ -429,6 +429,15 @@
   let carMatrix = null;          // Uint16Array (N * N)
   let carMatrixLoading = false;
 
+  // 自動車ルート表示用の簡易道路グラフ＆Dijkstraキャッシュ
+  let carRouteGraph = null;
+  let carRouteGraphLoading = null;
+  let carDijkstraOriginIdx = -1;
+  let carNodeDist = null;
+  let carNodePrev = null;
+  let carNodePrevName = null;
+  let currentOriginMuniIdx = 0;
+
   let currentOrigin = PRESETS[0] || { name: "東京駅", lat: 35.6812, lon: 139.7671 };
   let warpRatio = 1.0;
   let maxFilterMin = Infinity; // Infinity = すべて表示
@@ -533,6 +542,193 @@
       carMatrixLoading = false;
       btnCar.textContent = origText;
     }
+  }
+
+  async function ensureCarRouteGraphLoaded() {
+    if (carRouteGraph) return carRouteGraph;
+    if (carRouteGraphLoading) return carRouteGraphLoading;
+    carRouteGraphLoading = fetch("./car_route_graph.json")
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then(data => {
+        carRouteGraph = data;
+        return data;
+      })
+      .catch(err => {
+        console.warn("car_route_graph.json の読み込み失敗:", err);
+        carRouteGraphLoading = null;
+        return null;
+      });
+    return carRouteGraphLoading;
+  }
+
+  function runCarDijkstra(origMuniIdx) {
+    if (!carRouteGraph) return;
+    if (carDijkstraOriginIdx === origMuniIdx && carNodeDist) return;
+
+    const gNodes = carRouteGraph.nodes;
+    const gAdj = carRouteGraph.adj;
+    const seeds = carRouteGraph.muni_links[origMuniIdx] || [];
+    const n = gNodes.length;
+
+    const dist = new Float64Array(n);
+    const prevNode = new Int32Array(n);
+    const prevName = new Int32Array(n);
+    dist.fill(Infinity);
+    prevNode.fill(-1);
+    prevName.fill(-1);
+
+    const heapNode = [];
+    const heapCost = [];
+    function push(u, c) {
+      let i = heapNode.length;
+      heapNode.push(u);
+      heapCost.push(c);
+      while (i > 0) {
+        const p = (i - 1) >> 1;
+        if (heapCost[p] <= c) break;
+        heapNode[i] = heapNode[p];
+        heapCost[i] = heapCost[p];
+        i = p;
+      }
+      heapNode[i] = u;
+      heapCost[i] = c;
+    }
+    function pop() {
+      const u = heapNode[0];
+      const c = heapCost[0];
+      const lastU = heapNode.pop();
+      const lastC = heapCost.pop();
+      if (heapNode.length > 0) {
+        let i = 0;
+        const len = heapNode.length;
+        while (true) {
+          let l = (i << 1) + 1;
+          let r = l + 1;
+          let smallest = i;
+          if (l < len && heapCost[l] < lastC) smallest = l;
+          if (r < len && heapCost[r] < (smallest === i ? lastC : heapCost[l])) smallest = r;
+          if (smallest === i) break;
+          heapNode[i] = heapNode[smallest];
+          heapCost[i] = heapCost[smallest];
+          i = smallest;
+        }
+        heapNode[i] = lastU;
+        heapCost[i] = lastC;
+      }
+      return [u, c];
+    }
+
+    for (const [nid, acc] of seeds) {
+      if (acc < dist[nid]) {
+        dist[nid] = acc;
+        prevName[nid] = 0;
+        push(nid, acc);
+      }
+    }
+
+    while (heapNode.length > 0) {
+      const [u, d] = pop();
+      if (d > dist[u] + 1e-6) continue;
+      const edges = gAdj[u];
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const v = e[0];
+        const nd = d + e[1];
+        if (nd < dist[v]) {
+          dist[v] = nd;
+          prevNode[v] = u;
+          prevName[v] = e[3];
+          push(v, nd);
+        }
+      }
+    }
+
+    carDijkstraOriginIdx = origMuniIdx;
+    carNodeDist = dist;
+    carNodePrev = prevNode;
+    carNodePrevName = prevName;
+  }
+
+  async function showCarRouteForMuni(item) {
+    if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+    const graph = await ensureCarRouteGraphLoaded();
+    if (!graph) return "";
+
+    runCarDijkstra(currentOriginMuniIdx);
+    const destLinks = graph.muni_links[item.muniIdx] || [];
+    let bestEnd = -1;
+    let bestTime = Infinity;
+    for (const [nid, acc] of destLinks) {
+      if (carNodeDist[nid] + acc < bestTime) {
+        bestTime = carNodeDist[nid] + acc;
+        bestEnd = nid;
+      }
+    }
+    if (bestEnd < 0 || !isFinite(bestTime)) return "";
+
+    // 経路ノード＆道路名を復元
+    const pathNodes = [];
+    const rawSegs = [];
+    let cur = bestEnd;
+    let guard = 0;
+    while (cur >= 0 && guard < 3000) {
+      pathNodes.push(cur);
+      const p = carNodePrev[cur];
+      if (p >= 0) {
+        const nameId = carNodePrevName[cur];
+        const rname = (nameId >= 0 && graph.names[nameId]) ? graph.names[nameId] : "一般道";
+        const dt = Math.max(0.1, carNodeDist[cur] - carNodeDist[p]);
+        rawSegs.push({ name: rname, min: dt });
+      }
+      cur = p;
+      guard++;
+    }
+    pathNodes.reverse();
+    rawSegs.reverse();
+
+    // ワープ0%時は地図上にルート線を描画
+    if (warpRatio <= 0.001 && pathNodes.length > 0) {
+      const latlngs = [[currentOrigin.lat, currentOrigin.lon]];
+      for (let i = 0; i < pathNodes.length; i++) {
+        const pt = graph.nodes[pathNodes[i]];
+        latlngs.push([pt[0], pt[1]]);
+      }
+      latlngs.push([item.m.lat, item.m.lon]);
+      routeLayer = L.polyline(latlngs, {
+        color: "#fbbf24",
+        weight: 3.5,
+        opacity: 0.95,
+        dashArray: "6, 4"
+      }).addTo(map);
+    }
+
+    // 同じ道路名をマージ（途中の「IC・接続路」や極短区間は無視して統合）
+    const merged = [];
+    for (const s of rawSegs) {
+      if (s.name === "IC・接続路") continue;
+      if (s.name === "一般道" && s.min < 5.0) continue;
+      if (merged.length > 0 && merged[merged.length - 1].name === s.name) {
+        merged[merged.length - 1].min += s.min;
+      } else {
+        merged.push({ name: s.name, min: s.min });
+      }
+    }
+
+    let major = merged.filter(s => s.min >= 5.0);
+    if (major.length === 0 && merged.length > 0) {
+      major = [merged.reduce((a, b) => (a.min >= b.min ? a : b))];
+    }
+    if (major.length === 0) return "";
+
+    const rows = major.slice(0, 12).map(s =>
+      `<div style="margin-top:3px;">・<span style="color:#fbbf24;font-weight:bold;">${s.name}</span>（約${formatTime(s.min)}）</div>`
+    ).join("");
+    const more = major.length > 12 ? `<div style="margin-top:3px;color:#94a3b8;">…ほか ${major.length - 12} 区間</div>` : "";
+    return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #475569;font-size:11px;line-height:1.4;">` +
+           `<div style="color:#94a3b8;margin-bottom:2px;">主な経由道路（幹線グラフ概略）:</div>${rows}${more}</div>`;
   }
 
   function updateLegendAndHeader() {
@@ -835,6 +1031,9 @@
   function setOrigin(name, lat, lon, panToOrigin = true) {
     const t0 = performance.now();
     currentOrigin = { name, lat, lon };
+    currentOriginMuniIdx = getNearestMuniIndex(lat, lon);
+    carDijkstraOriginIdx = -1; // 起点変更時に自動車ルートキャッシュをリセット
+
     document.getElementById("originLabel").textContent = `起点: ${name}`;
     document.getElementById("originInput").value = name;
     document.getElementById("originCandidates").style.display = "none";
@@ -864,10 +1063,8 @@
     muniResults = [];
 
     if (transportMode === "car" && carMatrix) {
-      // 自動車モード（OSRM事前計算行列からO(1)参照）
-      const origMuniIdx = getNearestMuniIndex(lat, lon);
-      const origMuni = MUNIS[origMuniIdx];
-      const rowOffset = origMuniIdx * MUNIS.length;
+      const origMuni = MUNIS[currentOriginMuniIdx];
+      const rowOffset = currentOriginMuniIdx * MUNIS.length;
 
       for (let i = 0; i < MUNIS.length; i++) {
         const m = MUNIS[i];
@@ -878,14 +1075,13 @@
 
         const [wLat, wLon] = isFinite(warpTime) ? computeWarpedLatLng(m.lat, m.lon, warpTime) : [m.lat, m.lon];
         muniResults.push({
-          m, time: total, warpTime, mode: 99, via: viaName, targetNode: -1,
+          m, muniIdx: i, time: total, warpTime, mode: 99, via: viaName, targetNode: -1,
           wLat, wLon,
           curLat: m.lat + (wLat - m.lat) * warpRatio,
           curLon: m.lon + (wLon - m.lon) * warpRatio
         });
       }
     } else {
-      // 公共交通モード（Dijkstra）
       let originBlock = 0, minOrigD = Infinity;
       for (const m of MUNIS) {
         const d = haversineKm(lat, lon, m.lat, m.lon);
@@ -953,7 +1149,7 @@
 
         const [wLat, wLon] = isFinite(total) ? computeWarpedLatLng(m.lat, m.lon, total) : [m.lat, m.lon];
         muniResults.push({
-          m, time: total, warpTime: total, mode: mainMode, via: viaName, targetNode,
+          m, muniIdx: i, time: total, warpTime: total, mode: mainMode, via: viaName, targetNode,
           wLat, wLon,
           curLat: m.lat + (wLat - m.lat) * warpRatio,
           curLon: m.lon + (wLon - m.lon) * warpRatio
@@ -996,7 +1192,6 @@
       const dLat = km / KM_PER_DEG_LAT;
       const dLon = km / kmPerDegLon;
 
-      // ドット・地形と完全に同じ座標変換式で同心円を生成
       const ringPts = [];
       for (let s = 0; s <= SEGMENTS; s++) {
         const theta = (s / SEGMENTS) * Math.PI * 2;
@@ -1015,7 +1210,6 @@
         interactive: false
       }).addTo(ringLayer);
 
-      // ラベルは上軸（北方向）の1方向のみに整理
       const labelHtml = `<span class="ring-pill">${mins / 60}時間 (${mins}分)</span>`;
       L.marker([currentOrigin.lat + dLat, currentOrigin.lon], {
         icon: L.divIcon({ className: "", html: labelHtml, iconSize: [0, 0] }),
@@ -1109,14 +1303,22 @@
       }).addTo(muniLayer);
 
       marker.bindTooltip(`${item.m.c} (${formatTime(item.time)})`, { direction: "top" });
-      marker.on("click", () => {
-        const routeHtml = showRouteForMuni(item);
-        marker.bindPopup(
+      marker.on("click", async () => {
+        const baseHtml =
           `<div style="font-size:13px;"><b>${item.m.p} ${item.m.c}</b><br>` +
           `所要時間: <b>${formatTime(item.time)}</b><br>` +
-          `経由: ${item.via}${routeHtml}</div>`,
-          { maxWidth: 340 }
-        ).openPopup();
+          `経由: ${item.via}`;
+
+        if (transportMode === "car") {
+          if (!carRouteGraph) {
+            marker.bindPopup(`${baseHtml}<div style="margin-top:6px;font-size:11px;color:#94a3b8;">道路ルート読込中...</div></div>`, { maxWidth: 340 }).openPopup();
+          }
+          const carHtml = await showCarRouteForMuni(item);
+          marker.bindPopup(`${baseHtml}${carHtml}</div>`, { maxWidth: 340 }).openPopup();
+        } else {
+          const routeHtml = showRouteForMuni(item);
+          marker.bindPopup(`${baseHtml}${routeHtml}</div>`, { maxWidth: 340 }).openPopup();
+        }
       });
     }
 
@@ -1188,7 +1390,11 @@
           setOrigin(item.m.c, item.m.lat, item.m.lon, true);
         } else {
           map.setView([item.curLat, item.curLon], Math.max(map.getZoom(), 9));
-          showRouteForMuni(item);
+          if (transportMode === "car") {
+            showCarRouteForMuni(item);
+          } else {
+            showRouteForMuni(item);
+          }
         }
       });
       listEl.appendChild(div);
