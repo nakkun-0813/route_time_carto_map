@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>使い方・基準スケール解説｜時間距離カルトグラム</title>
+  <title>使い方・解説 | 時間距離カルトグラム（全国汎用版）</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -11,7 +11,7 @@
       background: #070b14;
       color: #e2e8f0;
       line-height: 1.75;
-      padding: 28px 16px 64px;
+      padding: 24px 16px 60px;
     }
     .container {
       max-width: 860px;
@@ -20,18 +20,19 @@
     header {
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       flex-wrap: wrap;
       gap: 12px;
       padding-bottom: 18px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
       border-bottom: 1px solid #1e293b;
     }
     h1 {
-      font-size: 22px;
+      font-size: 24px;
       color: #38bdf8;
+      line-height: 1.3;
     }
-    .sub {
+    .subtitle {
       font-size: 13px;
       color: #94a3b8;
       margin-top: 4px;
@@ -39,31 +40,33 @@
     .back-btn {
       display: inline-block;
       background: #0284c7;
-      border: 1px solid #38bdf8;
       color: #fff;
       text-decoration: none;
       font-size: 13px;
       font-weight: bold;
       padding: 8px 14px;
       border-radius: 6px;
+      border: 1px solid #38bdf8;
+      white-space: nowrap;
     }
     .back-btn:hover { background: #0369a1; }
+
     section {
       background: #0f172a;
       border: 1px solid #1e293b;
       border-radius: 10px;
-      padding: 22px 24px;
+      padding: 20px 22px;
       margin-bottom: 20px;
     }
     h2 {
-      font-size: 17px;
+      font-size: 18px;
       color: #7dd3fc;
       margin-bottom: 12px;
-      padding-left: 10px;
-      border-left: 4px solid #38bdf8;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #1e293b;
     }
     h3 {
-      font-size: 14px;
+      font-size: 15px;
       color: #f8fafc;
       margin: 16px 0 8px;
     }
@@ -72,72 +75,100 @@
       color: #cbd5e1;
       margin-bottom: 10px;
     }
-    ul {
+    ul, ol {
       padding-left: 20px;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
       font-size: 14px;
       color: #cbd5e1;
     }
     li { margin-bottom: 6px; }
-    .formula-box {
-      background: #0b1120;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 14px 16px;
-      margin: 14px 0;
-      text-align: center;
-      font-size: 15px;
-      color: #f8fafc;
+    .badge {
+      display: inline-block;
+      font-size: 11px;
       font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+      vertical-align: middle;
     }
-    .formula-box span { color: #38bdf8; }
-    .grid-2 {
+    .badge-transit { background: #0284c7; color: #fff; }
+    .badge-car { background: #d97706; color: #fff; }
+    .badge-compare { background: #7c3aed; color: #fff; }
+
+    .grid-cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 14px;
-      margin-top: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
     }
     .card {
       background: #0b1120;
       border: 1px solid #1e293b;
       border-radius: 8px;
-      padding: 14px 16px;
+      padding: 14px;
     }
-    .card.transit { border-top: 3px solid #38bdf8; }
-    .card.car { border-top: 3px solid #f59e0b; }
-    .card h3 { margin-top: 0; }
-    .badge {
-      display: inline-block;
-      font-size: 11px;
+    .card-title {
+      font-size: 14px;
       font-weight: bold;
-      padding: 2px 7px;
-      border-radius: 999px;
-      margin-right: 6px;
+      color: #f8fafc;
+      margin-bottom: 6px;
     }
-    .badge-in { background: #14532d; color: #86efac; }
-    .badge-eq { background: #1e293b; color: #e2e8f0; }
-    .badge-out { background: #7c2d12; color: #fdba74; }
+    .card p {
+      font-size: 13px;
+      margin-bottom: 0;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+    .formula-box {
+      background: #0b1120;
+      border-left: 3px solid #38bdf8;
+      padding: 10px 14px;
+      margin: 12px 0;
+      font-family: Consolas, Menlo, monospace;
+      font-size: 13px;
+      color: #bae6fd;
+      border-radius: 4px;
+    }
     table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 10px;
+      margin: 12px 0;
       font-size: 13px;
     }
     th, td {
       border: 1px solid #1e293b;
-      padding: 10px 12px;
+      padding: 8px 10px;
       text-align: left;
     }
     th {
       background: #1e293b;
       color: #f8fafc;
     }
-    td { background: #0b1120; color: #cbd5e1; }
-    td strong { color: #38bdf8; }
+    td {
+      background: #0b1120;
+      color: #cbd5e1;
+    }
     .note {
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #bae6fd;
+      margin-top: 10px;
+    }
+    footer {
+      text-align: center;
       font-size: 12px;
-      color: #94a3b8;
-      margin-top: 8px;
+      color: #64748b;
+      margin-top: 32px;
     }
   </style>
 </head>
@@ -145,93 +176,124 @@
   <div class="container">
     <header>
       <div>
-        <h1>時間距離カルトグラム 解説ガイド</h1>
-        <div class="sub">基準スケール（等倍時速）の仕組みと、公共交通・自動車モードの読み解き方</div>
+        <h1>時間距離カルトグラム 使い方・解説</h1>
+        <div class="subtitle">全国1,741市町村・任意起点対応（公共交通 / 自動車 / 比較・分析ガイド）</div>
       </div>
-      <a class="back-btn" href="./cartogram_general.html">← カルトグラムへ戻る</a>
+      <a class="back-btn" href="./cartogram_general.html">← カルトグラムに戻る</a>
     </header>
 
+    <!-- 1. 概要 -->
     <section>
-      <h2>1. 基準スケール（等倍時速）とは？</h2>
+      <h2>1. 時間距離カルトグラムとは？</h2>
       <p>
-        <strong>「起点から目的地まで、一直線に時速◯◯kmで移動できた場合を『元の日本地図と同じ位置（等倍）』とする定規」</strong>のことです。
+        通常の地図は「物理的な距離（km）」で描かれていますが、<strong>時間距離カルトグラム</strong>は、指定した起点からの<strong>「移動にかかる時間（分）」に応じて日本列島の地形を伸縮させた地図</strong>です。
+      </p>
+      <p>
+        新幹線や飛行機で速く移動できるエリアは起点に向かってギュッと縮み、山間部や迂回が必要なエリアは外側に大きく膨らみます。これにより、「実際の移動感覚に近い日本のカタチ」を直感的に把握できます。
+      </p>
+    </section>
+
+    <!-- 2. 3つのモード -->
+    <section>
+      <h2>2. 3つの表示・分析モード</h2>
+      <div class="grid-cards">
+        <div class="card">
+          <div class="card-title"><span class="badge badge-transit">🚆 公共交通</span></div>
+          <p>
+            全国の鉄道・新幹線・空路・フェリー・アクセス移動のネットワークから最短経路をリアルタイム計算します。市町村ドットは主に利用した交通手段（新幹線・在来線・空路・バス/フェリー）で色分けされます。
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="badge badge-car">🚗 自動車 (OSRM)</span></div>
+          <p>
+            OpenStreetMap の道路網を OSRM で事前計算した全1,741×1,741市町村の所要時間行列を使用します。市町村クリックで高速道路・国道・カーフェリーの主な経由ルートも確認できます。
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-title"><span class="badge badge-compare">⚖️ 公vs車</span></div>
+          <p>
+            同じ起点から<strong>「公共交通と自動車のどちらが早く着くか」</strong>を全1,741市町村で一括比較します。新幹線や空路が勝つエリアと、高速道路・地方部で自動車が勝つエリアの境界がひと目でわかります。
+          </p>
+        </div>
+      </div>
+
+      <h3>「⚖️ 公vs車」モードの見方</h3>
+      <ul>
+        <li><span class="dot" style="background:#38bdf8;"></span><strong>青（公共交通が早い）</strong>：新幹線沿線や空港アクセスが良い都市圏・遠距離エリアなど。</li>
+        <li><span class="dot" style="background:#f97316;"></span><strong>オレンジ（自動車が早い）</strong>：鉄道の迂回が大きいエリア、乗換が多い中距離、高速道路直結の地方部など。</li>
+        <li><span class="dot" style="background:#fde047;"></span><strong>黄（拮抗）</strong>：公共交通と自動車の所要時間差が <strong>±10分以内</strong> のエリア。</li>
+      </ul>
+      <div class="note">
+        <strong>ポイント：</strong>「⚖️ 公vs車」モード中は、公共交通の <strong>What-if 条件（新幹線OFF / 航空便OFF）</strong> も連動します。「もし新幹線がなかったら、どこまで自動車が逆転するか？」といったシミュレーションも可能です。
+      </div>
+    </section>
+
+    <!-- 3. 高度な分析機能 -->
+    <section>
+      <h2>3. 高度な分析機能（What-if ＆ 2地点勢力圏比較）</h2>
+
+      <h3>① インフラ条件比較（What-if 分析）</h3>
+      <p>
+        <strong>「🚆 公共交通」</strong>または<strong>「⚖️ 公vs車」</strong>モード時に表示されるチェックボックスで、特定インフラの利用可否を切り替えられます。
+      </p>
+      <ul>
+        <li><strong>新幹線を使う（ON / OFF）</strong>：OFFにすると在来線・私鉄・空路のみで再計算します。新幹線の時間短縮効果（ストロー効果や空間収縮）をモーフィングアニメーションで体感できます。</li>
+        <li><strong>航空便を使う（ON / OFF）</strong>：OFFにすると陸路＋フェリーのみで再計算します。北海道・九州・沖縄など遠隔地への航空ネットワークの寄与度を確認できます。</li>
+      </ul>
+
+      <h3>② 自動車 2地点の勢力圏比較（ボロノイ図的比較）</h3>
+      <p>
+        <strong>「🚗 自動車」</strong>モード時に<strong>「2地点の勢力圏を比較（ボロノイ）」</strong>をONにし、比較したい<strong>地点B（市町村名）</strong>を設定すると、全1,741市町村を「地点A（現在の起点）と地点Bのどちらから車で早く着くか」で色分けします。
+      </p>
+      <ul>
+        <li><span class="dot" style="background:#38bdf8;"></span><strong>青</strong>：地点Aからの方が早い市町村</li>
+        <li><span class="dot" style="background:#f97316;"></span><strong>オレンジ</strong>：地点Bからの方が早い市町村</li>
+        <li><span class="dot" style="background:#fde047;"></span><strong>黄</strong>：両地点からの所要時間差が ±10分以内の境界（拮抗）エリア</li>
+      </ul>
+      <p>
+        たとえば「東京 vs 大阪」や「大阪 vs 福岡」を設定すると、高速道路網を踏まえた実際の時間距離上の勢力圏（商圏・物流圏の境界）が浮かび上がります。サイドバー下部には優勢市町村数と割合がリアルタイム集計されます。
+      </p>
+    </section>
+
+    <!-- 4. 基準スケール -->
+    <section>
+      <h2>4. 基準スケール（等倍時速）の考え方</h2>
+      <p>
+        基準スケール（<code>V_ref</code>：60〜150 km/h）は、<strong>「起点から一直線に時速◯◯kmで進めた場合を、元の日本地図と同じ大きさ（等倍）とする定規」</strong>です。
       </p>
       <div class="formula-box">
-        伸縮率 ＝ ( 所要時間 × <span>基準スケール</span> ) ÷ 直線距離 ＝ <span>基準スケール</span> ÷ 実効直線速度
+        伸縮率 = (所要時間 × 基準スケール V_ref) / 直線距離 = V_ref / 実効直線速度
       </div>
       <ul>
-        <li><span class="badge badge-in">縮む</span><strong>実効直線速度 ＞ 基準スケール</strong>：元の日本地図（ゴースト線）より内側に引き寄せられます（速くて近い）。</li>
-        <li><span class="badge badge-eq">等倍</span><strong>実効直線速度 ＝ 基準スケール</strong>：元の日本地図とほぼ同じ位置に留まります。</li>
-        <li><span class="badge badge-out">膨らむ</span><strong>実効直線速度 ＜ 基準スケール</strong>：元の日本地図より外側に押し出されます（迂回・低速・乗換等で遠い）。</li>
+        <li><strong>実効直線速度 ＞ 基準スケール</strong> → 元の地図より<strong>内側に縮む</strong>（速くて近い）</li>
+        <li><strong>実効直線速度 ＜ 基準スケール</strong> → 元の地図より<strong>外側に膨らむ</strong>（迂回・低速・乗換等で遠い）</li>
       </ul>
-      <p class="note">※ 同心円リングもこの基準スケールと完全に同じ数式で描かれているため、リングと市町村ドットの位置は常に一致します。</p>
-    </section>
-
-    <section>
-      <h2>2. 公共交通と自動車での見え方の違い</h2>
-      <div class="grid-2">
-        <div class="card transit">
-          <h3>🚆 公共交通モード</h3>
-          <p>
-            新幹線（200〜320km/h）や飛行機（500〜800km/h）と、在来線・バス（20〜50km/h）が混在するため、エリアによる速度差が極端に大きいのが特徴です。
-          </p>
-          <ul>
-            <li><strong>60〜90 km/h</strong>：新幹線沿線や空港都市が強烈に縮みます。自動車モードと同じ定規で比較するのに最適です。</li>
-            <li><strong>120〜150 km/h</strong>：東京起点で北海道〜九州の本土が6〜8時間圏に収まり、都市部のドット密集が解消されて全体が見やすくなります。</li>
-          </ul>
-        </div>
-        <div class="card car">
-          <h3>🚗 自動車モード（OSRM）</h3>
-          <p>
-            高速道路を使えても山や海を避ける迂回（実走距離は直線距離の約1.2〜1.4倍）や一般道区間があるため、長距離の実効直線速度はおおむね <strong>60〜75 km/h</strong> に落ち着きます。
-          </p>
-          <ul>
-            <li><strong>60 km/h</strong>：高速幹線沿いが等倍〜やや縮みになり、高速のない山間部や半島だけが膨らみます。道路網の整備度合いが素直に見えます。</li>
-            <li><strong>80〜100 km/h</strong>：高速道路の法定速度基準。「全方向に一直線の高速道路があったら」という理想と現実の差が見えます。</li>
-            <li><strong>120 km/h</strong>：新東名基準。自動車ではほぼ全域が元の地図より外に膨らみます。</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <section>
-      <h2>3. 目的別のおすすめ基準スケール</h2>
       <table>
         <thead>
-          <tr>
-            <th>見たいテーマ・目的</th>
-            <th>おすすめ設定</th>
-            <th>見え方の特徴</th>
-          </tr>
+          <tr><th>目的</th><th>おすすめ設定</th><th>見え方の特徴</th></tr>
         </thead>
         <tbody>
-          <tr>
-            <td>公共交通と自動車を同じ定規で比較</td>
-            <td><strong>90 km/h</strong></td>
-            <td>公共交通は縮み、自動車はやや膨らむ差が一目で分かります（初期値）。</td>
-          </tr>
-          <tr>
-            <td>公共交通の全国マップを俯瞰する</td>
-            <td><strong>120〜150 km/h</strong></td>
-            <td>本土が6〜8時間リングに綺麗に収まり、ドットの重なりが減ります。</td>
-          </tr>
-          <tr>
-            <td>自動車の道路網・高速の恩恵を分析</td>
-            <td><strong>60〜80 km/h</strong></td>
-            <td>高速道路沿いが等倍前後になり、地方・山間部との差がくっきり出ます。</td>
-          </tr>
+          <tr><td>公共交通 ⇄ 自動車を比較</td><td><strong>90 km/h</strong></td><td>公共交通は縮み、自動車はやや膨らむ違いが明瞭</td></tr>
+          <tr><td>公共交通で全国を俯瞰</td><td><strong>120〜150 km/h</strong></td><td>本土が6〜8時間圏に収まり、大都市圏の密集を回避</td></tr>
+          <tr><td>自動車の道路網を分析</td><td><strong>60〜80 km/h</strong></td><td>高速道路沿いが等倍前後になり、一般道エリアとの差がくっきり</td></tr>
         </tbody>
       </table>
     </section>
 
+    <!-- 5. 計算前提・技術仕様 -->
     <section>
-      <h2>4. 計算ロジックとデータの前提</h2>
+      <h2>5. 計算前提・データソース・ご注意</h2>
       <ul>
-        <li><strong>公共交通モード</strong>：全国の鉄道路線・新幹線・航空路線・フェリー航路・アクセス移動からなるグラフ上で、起点から全1,741市町村への最短所要時間をブラウザ内でリアルタイム計算（Dijkstra法）しています。</li>
-        <li><strong>自動車モード</strong>：OpenStreetMapの日本全国道路ネットワークを OSRM（Open Source Routing Machine）で事前計算した全1,741×1,741市町村の所要時間行列を使用しています。</li>
-        <li><strong>離島などの描画上限（自動車モード）</strong>：カーフェリー乗り継ぎ等で極端に時間がかかる離島（例：東京→那覇など）によって本土が潰れないよう、地図の変形計算のみ <strong>上限24時間（1,440分）</strong> でクリップしています（ポップアップや一覧には実測値をそのまま表示します）。</li>
+        <li><strong>経路・ポリライン描画</strong>：ワープ度合いが <code>0%</code>（通常の日本地図）の状態で市町村をクリックすると、公共交通の乗車ルートまたは自動車の幹線道路ルート（Douglas-Peucker法＋Encoded Polylineによる滑らかな道路形状）が地図上に描画されます。</li>
+        <li><strong>自動車モードの描画上限</strong>：離島フェリーの乗り継ぎ等で極端に所要時間が長くなる地点によって本土が潰れないよう、地形変形計算のみ<strong>上限24時間（1,440分）</strong>でクリップしています（ポップアップや一覧には実測値を表示）。</li>
+        <li><strong>ポリゴン平滑化</strong>：空港や新幹線駅周辺での地形の裏返し（Folding）を緩和するため、都道府県ポリゴンの各頂点は近傍6市町村の所要時間から逆距離加重（IDW）補間して変形しています。</li>
+        <li><strong>所要時間の目安</strong>：公共交通はダイヤの待ち時間を簡略化したネットワーク計算、自動車は OSRM（OpenStreetMap道路網）に基づく標準的な走行時間であり、実際の渋滞・季節運航・臨時ダイヤ等は反映されません。</li>
       </ul>
     </section>
+
+    <footer>
+      地図描画: Leaflet / Esri World Dark Gray Base ｜ 道路データ: OpenStreetMap / OSRM
+    </footer>
   </div>
 </body>
 </html>

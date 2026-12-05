@@ -1,5 +1,6 @@
 import heapq
 import json
+import struct
 import math
 import re
 import time
@@ -15,7 +16,8 @@ BASE_JS_PATH = BASE_DIR / "general_base_data.js"
 OUT_JSON_PATH = BASE_DIR / "car_route_graph.json"
 
 # ===== パラメータ =====
-MAX_EDGE_MERGE_KM = 25.0   # 縮約後の1エッジの最大長(km)（地図の線形状を保つため）
+MAX_EDGE_MERGE_KM = 60.0   # 中間座標をPolyline保持するため上限を緩和しノード数を削減
+DP_EPSILON_DEG = 0.002     # Douglas-Peucker間引き許容誤差（約200m）
 BRIDGE_RADIUS_KM = 3.0     # IC出口・フェリー港を近隣幹線へ橋渡しする半径(km)
 MUNI_CONNECT_K = 3         # 各市町村から最寄り道路ノードへ繋ぐ本数
 
@@ -43,7 +45,6 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 def parse_duration_min(val):
-    """OSMのdurationタグ（例: '03:40', 'PT3H40M', '220'）を分に変換"""
     if not val:
         return None
     s = val.strip()
@@ -69,7 +70,6 @@ def clean_road_name(tags, kind):
     if kind in ("motorway_link", "trunk_link", "primary_link"):
         return "IC・接続路"
     if name.strip():
-        # 「(上り)」「(下り)」などを軽く整理
         n = re.sub(r"\s*[（(][上下内外]り?[)）]", "", name).strip()
         return n if n else name.strip()
     if ref.strip():
@@ -78,13 +78,79 @@ def clean_road_name(tags, kind):
     return "高速道路" if kind == "motorway" else "主要国道"
 
 
+def _perp_dist_sq(p, a, b):
+    """点pと線分abの距離の2乗（緯度経度平面近似）"""
+    dx = b[1] - a[1]
+    dy = b[0] - a[0]
+    if dx == 0.0 and dy == 0.0:
+        return (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2
+    t = ((p[1] - a[1]) * dx + (p[0] - a[0]) * dy) / (dx * dx + dy * dy)
+    t = max(0.0, min(1.0, t))
+    proj_y = a[0] + t * dy
+    proj_x = a[1] + t * dx
+    return (p[0] - proj_y) ** 2 + (p[1] - proj_x) ** 2
+
+
+def douglas_peucker(pts, eps):
+    """反復版 Douglas-Peucker法で座標列を間引く"""
+    if len(pts) <= 2:
+        return pts
+    eps_sq = eps * eps
+    keep = [False] * len(pts)
+    keep[0] = True
+    keep[-1] = True
+    stack = [(0, len(pts) - 1)]
+
+    while stack:
+        start, end = stack.pop()
+        max_d2 = -1.0
+        idx = -1
+        a, b = pts[start], pts[end]
+        for i in range(start + 1, end):
+            d2 = _perp_dist_sq(pts[i], a, b)
+            if d2 > max_d2:
+                max_d2 = d2
+                idx = i
+        if max_d2 > eps_sq and idx != -1:
+            keep[idx] = True
+            stack.append((start, idx))
+            stack.append((idx, end))
+
+    return [pts[i] for i, k in enumerate(keep) if k]
+
+
+def _encode_signed_int(v):
+    v = ~(v << 1) if v < 0 else (v << 1)
+    chunks = []
+    while v >= 0x20:
+        chunks.append(chr((0x20 | (v & 0x1F)) + 63))
+        v >>= 5
+    chunks.append(chr(v + 63))
+    return "".join(chunks)
+
+
+def encode_polyline(pts):
+    """Google Encoded Polyline 形式（精度 1e5）へエンコード"""
+    out = []
+    prev_lat = 0
+    prev_lon = 0
+    for lat, lon in pts:
+        ilat = round(lat * 1e5)
+        ilon = round(lon * 1e5)
+        out.append(_encode_signed_int(ilat - prev_lat))
+        out.append(_encode_signed_int(ilon - prev_lon))
+        prev_lat = ilat
+        prev_lon = ilon
+    return "".join(out)
+
+
 class RoadExtractor(osmium.SimpleHandler):
     def __init__(self):
         super().__init__()
         self.node_coords = {}  # osm_id -> (lat, lon)
         self.name_to_id = {"一般道": 0, "IC・接続路": 1}
         self.names = ["一般道", "IC・接続路"]
-        # adj[u][v] = (cost_min, dist_km, mode, name_id)
+        # adj[u][v] = (cost_min, dist_km, mode, name_id, pts_u_to_v)
         self.adj = defaultdict(dict)
         self.ferry_nodes = set()
         self.way_count = 0
@@ -97,13 +163,13 @@ class RoadExtractor(osmium.SimpleHandler):
             self.names.append(name)
         return nid
 
-    def add_edge(self, u, v, cost, dist_km, mode, name_id):
+    def add_edge(self, u, v, cost, dist_km, mode, name_id, pts):
         if u == v:
             return
         cur = self.adj[u].get(v)
         if cur is None or cost < cur[0]:
-            self.adj[u][v] = (cost, dist_km, mode, name_id)
-            self.adj[v][u] = (cost, dist_km, mode, name_id)
+            self.adj[u][v] = (cost, dist_km, mode, name_id, pts)
+            self.adj[v][u] = (cost, dist_km, mode, name_id, pts[::-1])
 
     def way(self, w):
         tags = w.tags
@@ -114,7 +180,6 @@ class RoadExtractor(osmium.SimpleHandler):
             kind = hw
             mode = 1 if hw.startswith("motorway") else 2
         elif hw in ("primary", "primary_link"):
-            # primary のうち「国道（refが数字、または名前に国道を含む）」だけ抽出
             ref = (tags.get("ref") or "").split(";")[0].strip()
             name = tags.get("name") or tags.get("name:ja") or ""
             if ref.isdigit() or ("国道" in name):
@@ -144,7 +209,6 @@ class RoadExtractor(osmium.SimpleHandler):
         name_id = self.get_name_id(rname)
 
         if kind == "ferry":
-            # フェリーは始点と終点を1本のエッジにまとめる
             u_id, u_lat, u_lon = pts[0]
             v_id, v_lat, v_lon = pts[-1]
             total_km = 0.0
@@ -153,12 +217,13 @@ class RoadExtractor(osmium.SimpleHandler):
             dur = parse_duration_min(tags.get("duration"))
             if dur is None:
                 dur = (total_km / SPEED_KMH["ferry"]) * 60.0
-            cost = dur + 30.0  # 乗船待ちペナルティ
+            cost = dur + 30.0
             self.node_coords[u_id] = (u_lat, u_lon)
             self.node_coords[v_id] = (v_lat, v_lon)
             self.ferry_nodes.add(u_id)
             self.ferry_nodes.add(v_id)
-            self.add_edge(u_id, v_id, cost, total_km, mode, name_id)
+            coords = [(p[1], p[2]) for p in pts]
+            self.add_edge(u_id, v_id, cost, total_km, mode, name_id, coords)
             return
 
         speed = SPEED_KMH[kind]
@@ -169,11 +234,11 @@ class RoadExtractor(osmium.SimpleHandler):
             cost = (d / speed) * 60.0
             self.node_coords[u_id] = (u_lat, u_lon)
             self.node_coords[v_id] = (v_lat, v_lon)
-            self.add_edge(u_id, v_id, cost, d, mode, name_id)
+            self.add_edge(u_id, v_id, cost, d, mode, name_id, [(u_lat, u_lon), (v_lat, v_lon)])
 
 
 def contract_degree2_nodes(adj, ferry_nodes):
-    """次数2かつ同じ道路名・種別の通過ノードを縮約して軽量化"""
+    """次数2ノードを縮約しつつ、中間座標列を連結して保持する"""
     merged = 0
     while True:
         removed_this_round = 0
@@ -183,21 +248,23 @@ def contract_degree2_nodes(adj, ferry_nodes):
             nbrs = adj.get(u)
             if not nbrs or len(nbrs) != 2:
                 continue
-            (a, ea), (b, eb) = list(nbrs.items())
+            (a, _), (b, _) = list(nbrs.items())
             if a == b:
                 continue
-            # 道路種別と道路名が同じ場合のみ統合
+            ea = adj[a][u]  # a -> u
+            eb = adj[u][b]  # u -> b
             if ea[2] != eb[2] or ea[3] != eb[3]:
                 continue
             new_dist = ea[1] + eb[1]
             if new_dist > MAX_EDGE_MERGE_KM:
                 continue
             new_cost = ea[0] + eb[0]
-            # すでに直結エッジがある場合は短い方を採用
+            new_pts = ea[4][:-1] + eb[4]  # a -> ... -> u -> ... -> b
+
             existing = adj[a].get(b)
             if existing is None or new_cost < existing[0]:
-                adj[a][b] = (new_cost, new_dist, ea[2], ea[3])
-                adj[b][a] = (new_cost, new_dist, ea[2], ea[3])
+                adj[a][b] = (new_cost, new_dist, ea[2], ea[3], new_pts)
+                adj[b][a] = (new_cost, new_dist, ea[2], ea[3], new_pts[::-1])
             del adj[a][u]
             del adj[b][u]
             del adj[u]
@@ -243,7 +310,7 @@ def test_sample_route(names, nodes, adj_out, muni_links, munis, from_kw, to_kw):
         d, u = heapq.heappop(pq)
         if d > dist[u] + 1e-6:
             continue
-        for v, c, mode, name_id in adj_out[u]:
+        for v, c, mode, name_id, _pid in adj_out[u]:
             nd = d + c
             if nd < dist[v]:
                 dist[v] = nd
@@ -262,7 +329,6 @@ def test_sample_route(names, nodes, adj_out, muni_links, munis, from_kw, to_kw):
         print(f"  {munis[from_i]['c']} -> {munis[to_i]['c']}: 到達不可")
         return
 
-    # 経路復元（同じ道路名をまとめる）
     segs = []
     cur = best_end
     while cur >= 0:
@@ -295,22 +361,33 @@ def main():
     handler.apply_file(str(PBF_PATH), locations=True, idx="flex_mem")
     print(f"  抽出Way数: {handler.way_count:,} / 初期ノード数: {len(handler.adj):,} ({time.time() - t0:.1f}s)")
 
-    print("[2/5] 次数2ノードを縮約中...")
+    print("[2/5] 次数2ノードを縮約中（中間座標を連結保持）...")
     merged = contract_degree2_nodes(handler.adj, handler.ferry_nodes)
     print(f"  縮約ノード数: {merged:,} / 残存ノード数: {len(handler.adj):,}")
 
-    # 連番インデックスへ変換
     osm_ids = list(handler.adj.keys())
     id_map = {oid: i for i, oid in enumerate(osm_ids)}
     nodes = [handler.node_coords[oid] for oid in osm_ids]
     ferry_idx_set = {id_map[oid] for oid in handler.ferry_nodes if oid in id_map}
 
+    # Douglas-Peucker間引き + Encoded Polyline化（無向エッジで1回だけ保存）
+    polylines = []
     adj_dict = [dict() for _ in range(len(nodes))]
     for oid, nbrs in handler.adj.items():
         u = id_map[oid]
-        for v_oid, (cost, dist_km, mode, name_id) in nbrs.items():
+        for v_oid, (cost, dist_km, mode, name_id, pts) in nbrs.items():
             v = id_map[v_oid]
-            adj_dict[u][v] = (cost, mode, name_id)
+            if u < v:
+                simp = douglas_peucker(pts, DP_EPSILON_DEG)
+                if len(simp) > 2:
+                    polylines.append(encode_polyline(simp))
+                    pid = len(polylines)  # 1-based
+                else:
+                    pid = 0
+                adj_dict[u][v] = (cost, mode, name_id, pid)
+                adj_dict[v][u] = (cost, mode, name_id, -pid)
+
+    print(f"  生成Encoded Polyline数: {len(polylines):,}")
 
     print("[3/5] IC出口・フェリー港の近隣橋渡し接続中...")
     step = 0.04
@@ -334,8 +411,8 @@ def main():
                         best_v = v
         if best_v >= 0:
             cost = (best_d * 1.3 / SPEED_KMH["local"]) * 60.0 + 2.0
-            adj_dict[u][best_v] = (cost, 4, 0)
-            adj_dict[best_v][u] = (cost, 4, 0)
+            adj_dict[u][best_v] = (cost, 4, 0, 0)
+            adj_dict[best_v][u] = (cost, 4, 0, 0)
             bridge_cnt += 1
     print(f"  橋渡しエッジ追加: {bridge_cnt:,} 本")
 
@@ -369,10 +446,9 @@ def main():
                 break
         muni_links.append(links)
 
-    # JSON出力用に丸めて整形
     nodes_out = [[round(lat, 4), round(lon, 4)] for lat, lon in nodes]
     adj_out = [
-        [[v, round(c, 1), mode, nid] for v, (c, mode, nid) in nbrs.items()]
+        [[v, round(c, 1), mode, nid, pid] for v, (c, mode, nid, pid) in nbrs.items()]
         for nbrs in adj_dict
     ]
 
@@ -380,6 +456,7 @@ def main():
         "names": handler.names,
         "nodes": nodes_out,
         "adj": adj_out,
+        "polylines": polylines,
         "muni_links": muni_links,
     }
 
@@ -388,6 +465,73 @@ def main():
     size_mb = OUT_JSON_PATH.stat().st_size / (1024 * 1024)
     print(f"完了！ ファイルサイズ: {size_mb:.2f} MB / 所要時間: {time.time() - t0:.1f}s")
 
+# ===== Phase 4: CSRバイナリ出力 (car_route_graph.bin + car_route_meta.json) =====
+    import struct
+
+    node_count = len(nodes_out)
+    adj_offsets = [0]
+    edge_to = []
+    edge_cost = []
+    edge_name = []
+    edge_poly = []
+
+    for nbrs in adj_out:
+        for v, c, _mode, nid, pid in nbrs:
+            edge_to.append(v)
+            edge_cost.append(c)
+            edge_name.append(nid)
+            edge_poly.append(pid)
+        adj_offsets.append(len(edge_to))
+
+    edge_count = len(edge_to)
+
+    muni_offsets = [0]
+    muni_node = []
+    muni_acc = []
+    for links in muni_links:
+        for nid, acc in links:
+            muni_node.append(nid)
+            muni_acc.append(acc)
+        muni_offsets.append(len(muni_node))
+
+    muni_count = len(muni_links)
+    muni_link_count = len(muni_node)
+
+    out_bin = BASE_DIR / "car_route_graph.bin"
+    out_meta = BASE_DIR / "car_route_meta.json"
+
+    with out_bin.open("wb") as f:
+        # Header: 4 x uint32 (16 bytes)
+        f.write(struct.pack("<4I", node_count, edge_count, muni_count, muni_link_count))
+        # nodeCoords: float32[node_count * 2]
+        flat_coords = [coord for pt in nodes_out for coord in pt]
+        f.write(struct.pack(f"<{len(flat_coords)}f", *flat_coords))
+        # adjOffsets: uint32[node_count + 1]
+        f.write(struct.pack(f"<{len(adj_offsets)}I", *adj_offsets))
+        # edgeTo: uint32[edge_count]
+        f.write(struct.pack(f"<{edge_count}I", *edge_to))
+        # edgeCost: float32[edge_count]
+        f.write(struct.pack(f"<{edge_count}f", *edge_cost))
+        # edgeNameId: uint32[edge_count]
+        f.write(struct.pack(f"<{edge_count}I", *edge_name))
+        # edgePolyId: int32[edge_count]
+        f.write(struct.pack(f"<{edge_count}i", *edge_poly))
+        # muniOffsets: uint32[muni_count + 1]
+        f.write(struct.pack(f"<{len(muni_offsets)}I", *muni_offsets))
+        # muniNodeId: uint32[muni_link_count]
+        f.write(struct.pack(f"<{muni_link_count}I", *muni_node))
+        # muniAccMin: float32[muni_link_count]
+        f.write(struct.pack(f"<{muni_link_count}f", *muni_acc))
+
+    meta_payload = {
+        "names": handler.names,
+        "polylines": polylines,
+    }
+    out_meta.write_text(json.dumps(meta_payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    bin_mb = out_bin.stat().st_size / (1024 * 1024)
+    meta_mb = out_meta.stat().st_size / (1024 * 1024)
+    print(f"バイナリ出力完了: car_route_graph.bin ({bin_mb:.2f} MB) + car_route_meta.json ({meta_mb:.2f} MB)")
+    
     print("\n--- サンプル経路テスト ---")
     test_sample_route(handler.names, nodes_out, adj_out, muni_links, munis, "千代田区", "大阪市")
     test_sample_route(handler.names, nodes_out, adj_out, muni_links, munis, "千代田区", "新篠津村")
